@@ -13,11 +13,11 @@ const USER_STATUS_OPTIONS = [
 ];
 
 const ROLE_OPTIONS = [
-  { value: 'Admin', label: 'Admin (Quản trị viên)', bg: '#FED7D7', color: '#9B2C2C' },
-  { value: 'QuanLy', label: 'Quản lý', bg: '#E9D8FD', color: '#553C9A' },
-  { value: 'NVBanHang', label: 'NV Bán hàng', bg: '#BEE3F8', color: '#2B6CB0' },
-  { value: 'NVKho', label: 'NV Kho', bg: '#FEFCBF', color: '#975A16' },
-  { value: 'KhachHang', label: 'Khách hàng', bg: '#C6F6D5', color: '#276749' }
+  { value: 1, key: 'Admin', label: 'Admin (Quản trị viên)', bg: '#FED7D7', color: '#9B2C2C' },
+  { value: 2, key: 'QuanLy', label: 'Quản lý', bg: '#E9D8FD', color: '#553C9A' },
+  { value: 3, key: 'NVBanHang', label: 'NV Bán hàng', bg: '#BEE3F8', color: '#2B6CB0' },
+  { value: 4, key: 'NVKho', label: 'NV Kho', bg: '#FEFCBF', color: '#975A16' },
+  { value: 5, key: 'KhachHang', label: 'Khách hàng', bg: '#C6F6D5', color: '#276749' }
 ];
 
 const ORDER_STATUS_OPTIONS = [
@@ -71,17 +71,18 @@ function AdminPage({ user, onLogout }) {
 
   // --- STATE SẢN PHẨM ---
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tất cả');
 
-  const [editingStt, setEditingStt] = useState(null);
+  const [editingMaSp, setEditingMaSp] = useState(null);
   const [editingDisplayStt, setEditingDisplayStt] = useState(null);
-  const [maSp, setMaSp] = useState('');
+  const [maSku, setMaSku] = useState('');
   const [tenSp, setTenSp] = useState('');
   const [tenDanhMuc, setTenDanhMuc] = useState(DEFAULT_CATEGORIES[0]);
-  const [soLuong, setSoLuong] = useState(1);
-  const [giaGoc, setGiaGoc] = useState('');
+  const [soLuongTon, setSoLuongTon] = useState(1);
+  const [giaBan, setGiaBan] = useState('');
   const [hinhAnh, setHinhAnh] = useState('');
   const [moTaChiTiet, setMoTaChiTiet] = useState('');
   const [trangThai, setTrangThai] = useState(1);
@@ -97,13 +98,13 @@ function AdminPage({ user, onLogout }) {
   const [selectedOrderDetail, setSelectedOrderDetail] = useState(null);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
-  // State modal Sửa đơn hàng (chỉ mở khi đơn ở trạng thái ChoXacNhan)
   const [editingOrder, setEditingOrder] = useState(null);
   const [editOrderName, setEditOrderName] = useState('');
   const [editOrderPhone, setEditOrderPhone] = useState('');
   const [editOrderAddress, setEditOrderAddress] = useState('');
   const [editOrderPayment, setEditOrderPayment] = useState('COD');
   const [editOrderShipFee, setEditOrderShipFee] = useState(0);
+  const [editOrderNote, setEditOrderNote] = useState('');
   const [savingOrderEdit, setSavingOrderEdit] = useState(false);
 
   // --- STATE NGƯỜI DÙNG ---
@@ -115,21 +116,28 @@ function AdminPage({ user, onLogout }) {
   const [editingUserId, setEditingUserId] = useState(null);
   const [editingUserOrder, setEditingUserOrder] = useState(null);
   const [hoTen, setHoTen] = useState('');
+  const [tenDangNhapUser, setTenDangNhapUser] = useState('');
   const [emailUser, setEmailUser] = useState('');
   const [matKhauUser, setMatKhauUser] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [dienThoaiUser, setDienThoaiUser] = useState('');
   const [diaChiUser, setDiaChiUser] = useState('');
-  const [tenVaiTro, setTenVaiTro] = useState('KhachHang');
+  const [maVaiTroUser, setMaVaiTroUser] = useState(5);
   const [trangThaiUser, setTrangThaiUser] = useState(1);
 
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/api/sanpham');
-      if (res.data.success) {
-        const sortedData = [...res.data.data].sort((a, b) => Number(a.stt) - Number(b.stt));
+      const [spRes, dmRes] = await Promise.all([
+        API.get('/api/sanpham'),
+        API.get('/api/sanpham/danhmuc').catch(() => ({ data: { success: false } }))
+      ]);
+      if (spRes.data.success) {
+        const sortedData = [...spRes.data.data].sort((a, b) => Number(a.ma_sp) - Number(b.ma_sp));
         setProducts(sortedData);
+      }
+      if (dmRes.data?.success) {
+        setCategories(dmRes.data.data);
       }
     } catch (err) {
       alert('Lỗi tải dữ liệu sản phẩm: ' + (err.response?.data?.message || err.message));
@@ -178,6 +186,7 @@ function AdminPage({ user, onLogout }) {
   const categoryList = Array.from(
     new Set([
       ...DEFAULT_CATEGORIES,
+      ...categories.map((c) => c.ten_dm).filter(Boolean),
       ...products.map((item) => item.ten_danh_muc).filter(Boolean)
     ])
   );
@@ -192,7 +201,7 @@ function AdminPage({ user, onLogout }) {
     const matchKeyword =
       !keyword ||
       item.ten_sp?.toLowerCase().includes(keyword) ||
-      item.ma_sp?.toLowerCase().includes(keyword) ||
+      item.ma_sku?.toLowerCase().includes(keyword) ||
       item.ten_danh_muc?.toLowerCase().includes(keyword) ||
       String(item.displayStt).includes(keyword);
 
@@ -210,13 +219,13 @@ function AdminPage({ user, onLogout }) {
     .reduce((sum, o) => sum + Number(o.tong_thanh_toan || 0), 0);
 
   const resetForm = () => {
-    setEditingStt(null);
+    setEditingMaSp(null);
     setEditingDisplayStt(null);
-    setMaSp('');
+    setMaSku('');
     setTenSp('');
-    setTenDanhMuc(DEFAULT_CATEGORIES[0]);
-    setSoLuong(1);
-    setGiaGoc('');
+    setTenDanhMuc(categoryList[0] || DEFAULT_CATEGORIES[0]);
+    setSoLuongTon(1);
+    setGiaBan('');
     setHinhAnh('');
     setMoTaChiTiet('');
     setTrangThai(1);
@@ -257,35 +266,38 @@ function AdminPage({ user, onLogout }) {
     e.preventDefault();
     const formattedTenSp = formatTitleCase(tenSp);
 
-    if (!formattedTenSp || !giaGoc) {
-      return alert('Vui lòng điền đủ Tên sản phẩm và Giá gốc!');
+    if (!formattedTenSp || !giaBan) {
+      return alert('Vui lòng điền đủ Tên sản phẩm và Giá bán!');
     }
 
     if (!tenDanhMuc.trim()) {
-      return alert('Vui lòng chọn hoặc nhập Tên danh mục!');
+      return alert('Vui lòng chọn Tên danh mục!');
     }
 
-    if (Number(giaGoc) < 100000) {
+    if (Number(giaBan) < 100000) {
       return alert('Giá sản phẩm phải từ 100.000 đ trở lên!');
     }
 
-    if (Number(soLuong) < 0) {
-      return alert('Số lượng không được nhỏ hơn 0!');
+    if (Number(soLuongTon) < 0) {
+      return alert('Số lượng tồn không được nhỏ hơn 0!');
     }
+
+    const matchedCat = categories.find((c) => c.ten_dm === tenDanhMuc.trim());
 
     const payload = {
       ten_sp: formattedTenSp,
+      ma_dm: matchedCat?.ma_dm || null,
       ten_danh_muc: tenDanhMuc.trim(),
-      so_luong: Number(soLuong),
-      gia_goc: Number(giaGoc),
+      so_luong_ton: Number(soLuongTon),
+      gia_ban: Number(giaBan),
       hinh_anh: hinhAnh.trim() || null,
       mo_ta_chi_tiet: moTaChiTiet.trim() || null,
       trang_thai: Number(trangThai)
     };
 
     try {
-      if (editingStt) {
-        await API.put(`/api/sanpham/${editingStt}`, payload);
+      if (editingMaSp) {
+        await API.put(`/api/sanpham/${editingMaSp}`, payload);
         alert('Cập nhật sản phẩm thành công!');
       } else {
         await API.post('/api/sanpham', payload);
@@ -299,13 +311,13 @@ function AdminPage({ user, onLogout }) {
   };
 
   const handleEdit = (item) => {
-    setEditingStt(item.stt);
+    setEditingMaSp(item.ma_sp);
     setEditingDisplayStt(item.displayStt);
-    setMaSp(item.ma_sp || '');
+    setMaSku(item.ma_sku || '');
     setTenSp(item.ten_sp || '');
     setTenDanhMuc(item.ten_danh_muc || DEFAULT_CATEGORIES[0]);
-    setSoLuong(item.so_luong ?? 0);
-    setGiaGoc(item.gia_goc ?? '');
+    setSoLuongTon(item.so_luong_ton ?? 0);
+    setGiaBan(item.gia_ban ?? '');
     setHinhAnh(item.hinh_anh || '');
     setMoTaChiTiet(item.mo_ta_chi_tiet || '');
     setTrangThai(item.trang_thai ?? 1);
@@ -316,10 +328,10 @@ function AdminPage({ user, onLogout }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDelete = async (stt) => {
+  const handleDelete = async (maSp) => {
     if (!window.confirm('Bạn có chắc muốn xóa sản phẩm này?')) return;
     try {
-      await API.delete(`/api/sanpham/${stt}`);
+      await API.delete(`/api/sanpham/${maSp}`);
       alert('Xóa thành công!');
       fetchProducts();
     } catch (err) {
@@ -328,7 +340,7 @@ function AdminPage({ user, onLogout }) {
   };
 
   const renderProductStatusBadge = (item) => {
-    const qty = Number(item.so_luong ?? 0);
+    const qty = Number(item.so_luong_ton ?? 0);
     const isStopped = Number(item.trang_thai) === 0;
 
     if (isStopped) {
@@ -411,6 +423,7 @@ function AdminPage({ user, onLogout }) {
     setEditOrderAddress(order.dia_chi_giao || '');
     setEditOrderPayment(order.phuong_thuc_tt || 'COD');
     setEditOrderShipFee(Number(order.phi_van_chuyen || 0));
+    setEditOrderNote(order.ghi_chu || '');
   };
 
   const handleSaveOrderEdit = async (e) => {
@@ -436,7 +449,8 @@ function AdminPage({ user, onLogout }) {
         sdt_nhan: cleanPhone,
         dia_chi_giao: cleanAddress,
         phuong_thuc_tt: editOrderPayment,
-        phi_van_chuyen: Number(editOrderShipFee) >= 0 ? Number(editOrderShipFee) : 0
+        phi_van_chuyen: Number(editOrderShipFee) >= 0 ? Number(editOrderShipFee) : 0,
+        ghi_chu: editOrderNote.trim()
       });
       alert(`Đã cập nhật đơn hàng #${editingOrder.ma_dh}!`);
       setEditingOrder(null);
@@ -488,13 +502,14 @@ function AdminPage({ user, onLogout }) {
     const matchKeyword =
       !keyword ||
       u.ho_ten?.toLowerCase().includes(keyword) ||
+      u.ten_dang_nhap?.toLowerCase().includes(keyword) ||
       u.email?.toLowerCase().includes(keyword) ||
       u.dien_thoai?.includes(keyword) ||
       u.dia_chi?.toLowerCase().includes(keyword) ||
       String(u.displayOrder).includes(keyword);
 
     const matchRole =
-      selectedRoleFilter === 'Tất cả' || u.ten_vaitro === selectedRoleFilter;
+      selectedRoleFilter === 'Tất cả' || Number(u.ma_vaitro) === Number(selectedRoleFilter);
 
     return matchKeyword && matchRole;
   });
@@ -503,12 +518,13 @@ function AdminPage({ user, onLogout }) {
     setEditingUserId(null);
     setEditingUserOrder(null);
     setHoTen('');
+    setTenDangNhapUser('');
     setEmailUser('');
     setMatKhauUser('');
     setShowPassword(false);
     setDienThoaiUser('');
     setDiaChiUser('');
-    setTenVaiTro('KhachHang');
+    setMaVaiTroUser(5);
     setTrangThaiUser(1);
   };
 
@@ -520,13 +536,14 @@ function AdminPage({ user, onLogout }) {
   const handleUserSubmit = async (e) => {
     e.preventDefault();
     const cleanName = formatTitleCase(hoTen);
+    const cleanUsername = tenDangNhapUser.trim();
     const cleanEmail = emailUser.trim();
     const cleanPass = matKhauUser.trim();
     const cleanPhone = dienThoaiUser.trim();
     const cleanAddress = diaChiUser.trim();
 
-    if (!cleanName || !cleanEmail || !cleanPass || !cleanPhone) {
-      return alert('Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập / Email, Mật khẩu và Số điện thoại!');
+    if (!cleanName || !cleanUsername || !cleanPass || !cleanPhone) {
+      return alert('Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập, Mật khẩu và Số điện thoại!');
     }
 
     if (!PHONE_REGEX.test(cleanPhone)) {
@@ -535,11 +552,12 @@ function AdminPage({ user, onLogout }) {
 
     const payload = {
       ho_ten: cleanName,
-      email: cleanEmail,
+      ten_dang_nhap: cleanUsername,
+      email: cleanEmail || null,
       mat_khau: cleanPass,
       dien_thoai: cleanPhone,
       dia_chi: cleanAddress,
-      ten_vaitro: tenVaiTro,
+      ma_vaitro: Number(maVaiTroUser),
       trang_thai: Number(trangThaiUser)
     };
 
@@ -562,12 +580,13 @@ function AdminPage({ user, onLogout }) {
     setEditingUserId(u.ma_nd);
     setEditingUserOrder(u.displayOrder);
     setHoTen(u.ho_ten || '');
+    setTenDangNhapUser(u.ten_dang_nhap || '');
     setEmailUser(u.email || '');
     setMatKhauUser(u.mat_khau || '');
     setShowPassword(false);
     setDienThoaiUser(u.dien_thoai || '');
     setDiaChiUser(u.dia_chi || '');
-    setTenVaiTro(u.ten_vaitro || 'KhachHang');
+    setMaVaiTroUser(Number(u.ma_vaitro) || 5);
     setTrangThaiUser(u.trang_thai ?? 1);
     setActiveMenu('nguoidung');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -577,7 +596,7 @@ function AdminPage({ user, onLogout }) {
     if (user?.id && Number(user.id) === Number(u.ma_nd)) {
       return alert('Bạn không thể xóa tài khoản Admin đang đăng nhập!');
     }
-    if (!window.confirm(`Bạn có chắc muốn xóa người dùng "${u.ho_ten}" (${u.email})?`)) return;
+    if (!window.confirm(`Bạn có chắc muốn xóa người dùng "${u.ho_ten}" (${u.ten_dang_nhap})?`)) return;
     try {
       await API.delete(`/api/nguoidung/${u.ma_nd}`);
       alert('Xóa người dùng thành công!');
@@ -587,12 +606,13 @@ function AdminPage({ user, onLogout }) {
     }
   };
 
-  const renderRoleBadge = (roleValue) => {
-    const found = ROLE_OPTIONS.find((r) => r.value === roleValue) || {
-      label: roleValue,
-      bg: '#EDF2F7',
-      color: '#4A5568'
-    };
+  const renderRoleBadge = (u) => {
+    const found =
+      ROLE_OPTIONS.find((r) => Number(r.value) === Number(u.ma_vaitro) || r.key === u.ten_vaitro) || {
+        label: u.ten_vaitro,
+        bg: '#EDF2F7',
+        color: '#4A5568'
+      };
     return (
       <span
         style={{
@@ -830,7 +850,7 @@ function AdminPage({ user, onLogout }) {
               }}
             >
               <h3 style={{ marginBottom: '20px', color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
-                {editingStt ? `Cập nhật sản phẩm STT #${editingDisplayStt}` : 'Thêm sản phẩm mới'}
+                {editingMaSp ? `Cập nhật sản phẩm STT #${editingDisplayStt}` : 'Thêm sản phẩm mới'}
               </h3>
 
               <div
@@ -854,11 +874,11 @@ function AdminPage({ user, onLogout }) {
 
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Mã sản phẩm (ma_sp)
+                    Mã sản phẩm (ma_sku)
                   </label>
                   <input
                     type="text"
-                    value={editingStt ? maSp : ''}
+                    value={editingMaSp ? maSku : ''}
                     readOnly
                     placeholder="Tự động (tối đa 5 ký tự)"
                     style={{
@@ -875,7 +895,7 @@ function AdminPage({ user, onLogout }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Tên danh mục *</label>
+                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Danh mục *</label>
                   <select
                     value={tenDanhMuc}
                     onChange={(e) => setTenDanhMuc(e.target.value)}
@@ -890,23 +910,23 @@ function AdminPage({ user, onLogout }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Số lượng *</label>
+                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Số lượng tồn *</label>
                   <input
                     type="number"
                     min="0"
-                    value={soLuong}
-                    onChange={(e) => setSoLuong(e.target.value)}
+                    value={soLuongTon}
+                    onChange={(e) => setSoLuongTon(e.target.value)}
                     placeholder="10"
                     style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Giá gốc (VND) * (≥ 100k)</label>
+                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Giá bán (VND) * (≥ 100k)</label>
                   <input
                     type="number"
-                    value={giaGoc}
-                    onChange={(e) => setGiaGoc(e.target.value)}
+                    value={giaBan}
+                    onChange={(e) => setGiaBan(e.target.value)}
                     placeholder="300000"
                     style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
                   />
@@ -1013,13 +1033,13 @@ function AdminPage({ user, onLogout }) {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                {editingStt && (
+                {editingMaSp && (
                   <button type="button" onClick={resetForm} style={{ padding: '10px 22px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
                     Hủy
                   </button>
                 )}
                 <button type="submit" style={{ padding: '10px 24px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
-                  {editingStt ? 'Lưu thay đổi' : 'Thêm mới'}
+                  {editingMaSp ? 'Lưu thay đổi' : 'Thêm mới'}
                 </button>
               </div>
             </form>
@@ -1066,7 +1086,7 @@ function AdminPage({ user, onLogout }) {
                         <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên sản phẩm</th>
                         <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hình ảnh</th>
                         <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Danh mục</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Giá gốc</th>
+                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Giá bán</th>
                         <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
                         <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
                       </tr>
@@ -1076,11 +1096,11 @@ function AdminPage({ user, onLogout }) {
                         <tr><td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>Không có sản phẩm nào.</td></tr>
                       ) : (
                         filteredProducts.map((item) => (
-                          <tr key={item.stt} style={{ borderBottom: '1px solid #F5ECEA' }}>
+                          <tr key={item.ma_sp} style={{ borderBottom: '1px solid #F5ECEA' }}>
                             <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635', fontWeight: '600' }}>
                               {item.displayStt}
                             </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>{item.ma_sp}</td>
+                            <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>{item.ma_sku}</td>
                             <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
                               <strong style={{ color: '#3B2827' }}>{item.ten_sp}</strong>
                             </td>
@@ -1108,14 +1128,14 @@ function AdminPage({ user, onLogout }) {
                               )}
                             </td>
                             <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{item.ten_danh_muc || '-'}</td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{Number(item.gia_goc).toLocaleString('vi-VN')} đ</td>
+                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
                             <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
                               {renderProductStatusBadge(item)}
                             </td>
                             <td style={{ padding: '14px 16px' }}>
                               <div style={{ display: 'flex', gap: '8px' }}>
                                 <button onClick={() => handleEdit(item)} style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Sửa</button>
-                                <button onClick={() => handleDelete(item.stt)} style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Xóa</button>
+                                <button onClick={() => handleDelete(item.ma_sp)} style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Xóa</button>
                               </div>
                             </td>
                           </tr>
@@ -1428,13 +1448,26 @@ function AdminPage({ user, onLogout }) {
 
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Tên đăng nhập / Email *
+                    Tên đăng nhập *
                   </label>
                   <input
                     type="text"
+                    value={tenDangNhapUser}
+                    onChange={(e) => setTenDangNhapUser(e.target.value)}
+                    placeholder="VD: giahan2026"
+                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                    Email
+                  </label>
+                  <input
+                    type="email"
                     value={emailUser}
                     onChange={(e) => setEmailUser(e.target.value)}
-                    placeholder="VD: khachhang@arentfashion.vn"
+                    placeholder="VD: giahan@arentfashion.vn"
                     style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
                   />
                 </div>
@@ -1490,8 +1523,8 @@ function AdminPage({ user, onLogout }) {
                     Vai trò *
                   </label>
                   <select
-                    value={tenVaiTro}
-                    onChange={(e) => setTenVaiTro(e.target.value)}
+                    value={maVaiTroUser}
+                    onChange={(e) => setMaVaiTroUser(Number(e.target.value))}
                     style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
                   >
                     {ROLE_OPTIONS.map((role) => (
@@ -1519,7 +1552,7 @@ function AdminPage({ user, onLogout }) {
                   </select>
                 </div>
 
-                <div style={{ gridColumn: 'span 3' }}>
+                <div style={{ gridColumn: 'span 2' }}>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
                     Địa chỉ
                   </label>
@@ -1569,7 +1602,7 @@ function AdminPage({ user, onLogout }) {
                     type="text"
                     value={userSearchTerm}
                     onChange={(e) => setUserSearchTerm(e.target.value)}
-                    placeholder="Tìm họ tên, email, SĐT, địa chỉ..."
+                    placeholder="Tìm họ tên, username, email, SĐT..."
                     style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', minWidth: '230px' }}
                   />
                 </div>
@@ -1608,14 +1641,15 @@ function AdminPage({ user, onLogout }) {
                             <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
                               <strong style={{ color: '#3B2827' }}>{u.ho_ten}</strong>
                             </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                              {u.email}
+                            <td style={{ padding: '14px 16px', fontSize: '13px', color: '#4B3635' }}>
+                              <div style={{ fontWeight: '600' }}>{u.ten_dang_nhap}</div>
+                              {u.email && <div style={{ fontSize: '12px', color: '#735754' }}>{u.email}</div>}
                             </td>
                             <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
                               {u.dien_thoai}
                             </td>
                             <td style={{ padding: '14px 16px', fontSize: '14px' }}>
-                              {renderRoleBadge(u.ten_vaitro)}
+                              {renderRoleBadge(u)}
                             </td>
                             <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', maxWidth: '220px' }}>
                               {u.dia_chi || <span style={{ color: '#9C8380', fontStyle: 'italic' }}>Chưa cập nhật</span>}
@@ -1764,6 +1798,19 @@ function AdminPage({ user, onLogout }) {
                 </div>
               </div>
 
+              <div>
+                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                  Ghi chú đơn hàng
+                </label>
+                <input
+                  type="text"
+                  value={editOrderNote}
+                  onChange={(e) => setEditOrderNote(e.target.value)}
+                  placeholder="Ghi chú giao hàng (nếu có)..."
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
+                />
+              </div>
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
                 <button
                   type="button"
@@ -1858,7 +1905,7 @@ function AdminPage({ user, onLogout }) {
                 <div style={{ color: '#735754' }}>Tài khoản đặt:</div>
                 <div style={{ fontWeight: '600', color: '#3B2827' }}>
                   {selectedOrderDetail.ten_khach_hang || `KH #${selectedOrderDetail.ma_kh}`}
-                  {selectedOrderDetail.email_khach_hang ? ` (${selectedOrderDetail.email_khach_hang})` : ''}
+                  {selectedOrderDetail.user_khach_hang ? ` (@${selectedOrderDetail.user_khach_hang})` : ''}
                 </div>
               </div>
               <div>
@@ -1868,6 +1915,12 @@ function AdminPage({ user, onLogout }) {
                   {getOrderStatusStyle(selectedOrderDetail.trang_thai_dh).label}
                 </div>
               </div>
+              {selectedOrderDetail.ghi_chu && (
+                <div style={{ gridColumn: 'span 2' }}>
+                  <div style={{ color: '#735754' }}>Ghi chú:</div>
+                  <div style={{ fontWeight: '600', color: '#3B2827' }}>{selectedOrderDetail.ghi_chu}</div>
+                </div>
+              )}
             </div>
 
             <h4 style={{ margin: '0 0 10px 0', color: '#634846', fontSize: '15px' }}>
@@ -1904,8 +1957,8 @@ function AdminPage({ user, onLogout }) {
                               />
                             )}
                             <div>
-                              <div style={{ fontWeight: '700', color: '#3B2827' }}>{line.ten_sp || `SP #${line.ma_sp_sp}`}</div>
-                              {line.ma_sp && <div style={{ fontSize: '11px', color: '#735754' }}>Mã: {line.ma_sp}</div>}
+                              <div style={{ fontWeight: '700', color: '#3B2827' }}>{line.ten_sp || `SP #${line.ma_sp}`}</div>
+                              {line.ma_sku && <div style={{ fontSize: '11px', color: '#735754' }}>Mã: {line.ma_sku}</div>}
                             </div>
                           </div>
                         </td>

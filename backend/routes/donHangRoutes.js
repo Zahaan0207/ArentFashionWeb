@@ -10,18 +10,24 @@ const VALID_ORDER_STATUSES = [
   'DaHuy'
 ];
 
-// Lấy danh sách đơn hàng kèm chi tiết sản phẩm
+// Lấy danh sách đơn hàng kèm thông tin khách, nhân viên duyệt và chi tiết sản phẩm
 router.get('/', async (req, res) => {
   try {
     const [orders] = await db.query(
-      'SELECT * FROM DONHANG ORDER BY ma_dh ASC'
+      `SELECT dh.*,
+              kh.ho_ten AS ten_khach_hang, kh.ten_dang_nhap AS user_khach_hang, kh.email AS email_khach_hang,
+              nv.ho_ten AS ten_nv_duyet
+       FROM DONHANG dh
+       INNER JOIN NGUOIDUNG kh ON kh.ma_nd = dh.ma_kh
+       LEFT JOIN NGUOIDUNG nv ON nv.ma_nd = dh.ma_nv_duyet
+       ORDER BY dh.ma_dh ASC`
     );
 
     const [details] = await db.query(
-      `SELECT ct.ma_dh, ct.ma_sp_sp, ct.so_luong, ct.don_gia_ban, ct.thanh_tien,
-              sp.ten_sp, sp.ma_sp, sp.hinh_anh
+      `SELECT ct.ma_dh, ct.ma_sp, ct.so_luong, ct.don_gia_ban, ct.thanh_tien,
+              sp.ten_sp, sp.ma_sku, sp.hinh_anh
        FROM CHITIET_DH ct
-       LEFT JOIN SANPHAM sp ON sp.stt = ct.ma_sp_sp`
+       INNER JOIN SANPHAM sp ON sp.ma_sp = ct.ma_sp`
     );
 
     const detailsByOrder = {};
@@ -43,7 +49,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Tạo đơn hàng mới + lưu chi tiết đơn hàng + trừ tồn kho
+// Tạo đơn hàng mới + lưu CHITIET_DH + trừ so_luong_ton
 router.post('/', async (req, res) => {
   const {
     userId,
@@ -53,6 +59,7 @@ router.post('/', async (req, res) => {
     dia_chi_giao,
     phuong_thuc_tt,
     phi_van_chuyen,
+    ghi_chu,
     items
   } = req.body;
 
@@ -61,6 +68,7 @@ router.post('/', async (req, res) => {
   const diaChiGiao = String(dia_chi_giao || '').trim();
   const phuongThucTt = String(phuong_thuc_tt || 'COD').trim();
   const phiShip = Number(phi_van_chuyen) >= 0 ? Number(phi_van_chuyen) : 0;
+  const ghiChu = ghi_chu ? String(ghi_chu).trim() : null;
 
   if (!tenNguoiNhan || !sdtNhan || !diaChiGiao) {
     return res.status(400).json({
@@ -88,6 +96,7 @@ router.post('/', async (req, res) => {
     connection = await db.getConnection();
     await connection.beginTransaction();
 
+    // Tìm ma_kh hợp lệ trong NGUOIDUNG
     let maKh = null;
 
     if (userId) {
@@ -95,46 +104,47 @@ router.post('/', async (req, res) => {
         'SELECT ma_nd FROM NGUOIDUNG WHERE ma_nd = ? LIMIT 1',
         [Number(userId)]
       );
-      if (byId.length > 0) {
-        maKh = byId[0].ma_nd;
-      }
+      if (byId.length > 0) maKh = byId[0].ma_nd;
     }
 
     if (!maKh && userEmail) {
-      const [byEmail] = await connection.query(
-        'SELECT ma_nd FROM NGUOIDUNG WHERE email = ? LIMIT 1',
-        [String(userEmail).trim()]
+      const cleanLogin = String(userEmail).trim();
+      const [byLogin] = await connection.query(
+        'SELECT ma_nd FROM NGUOIDUNG WHERE ten_dang_nhap = ? OR email = ? LIMIT 1',
+        [cleanLogin, cleanLogin]
       );
-      if (byEmail.length > 0) {
-        maKh = byEmail[0].ma_nd;
-      }
+      if (byLogin.length > 0) maKh = byLogin[0].ma_nd;
     }
 
     if (!maKh) {
       const [fallbackCust] = await connection.query(
-        "SELECT ma_nd FROM NGUOIDUNG WHERE ten_vaitro = 'KhachHang' ORDER BY ma_nd ASC LIMIT 1"
+        `SELECT nd.ma_nd
+         FROM NGUOIDUNG nd
+         INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
+         WHERE vt.ten_vaitro = 'KhachHang'
+         ORDER BY nd.ma_nd ASC
+         LIMIT 1`
       );
-      if (fallbackCust.length > 0) {
-        maKh = fallbackCust[0].ma_nd;
-      }
+      if (fallbackCust.length > 0) maKh = fallbackCust[0].ma_nd;
     }
 
     if (!maKh) {
       await connection.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Không tìm thấy tài khoản khách hàng hợp lệ trong NGUOIDUNG để gắn đơn hàng.'
+        message: 'Không tìm thấy tài khoản khách hàng hợp lệ trong NGUOIDUNG.'
       });
     }
 
+    // Kiểm tra sản phẩm, tồn kho và tính tổng tiền
     const normalizedItems = [];
     let tongTienHang = 0;
 
     for (const rawItem of items) {
-      const stt = Number(rawItem.stt ?? rawItem.ma_sp_sp);
+      const maSp = Number(rawItem.ma_sp ?? rawItem.stt);
       const soLuong = Number(rawItem.so_luong ?? rawItem.quantity ?? 1);
 
-      if (!stt || soLuong <= 0) {
+      if (!maSp || soLuong <= 0) {
         await connection.rollback();
         return res.status(400).json({
           success: false,
@@ -143,15 +153,15 @@ router.post('/', async (req, res) => {
       }
 
       const [spRows] = await connection.query(
-        'SELECT stt, ten_sp, gia_goc, so_luong, trang_thai FROM SANPHAM WHERE stt = ? LIMIT 1',
-        [stt]
+        'SELECT ma_sp, ten_sp, gia_ban, so_luong_ton, trang_thai FROM SANPHAM WHERE ma_sp = ? LIMIT 1',
+        [maSp]
       );
 
       if (spRows.length === 0) {
         await connection.rollback();
         return res.status(404).json({
           success: false,
-          message: `Không tìm thấy sản phẩm STT #${stt}.`
+          message: `Không tìm thấy sản phẩm #${maSp}.`
         });
       }
 
@@ -164,20 +174,20 @@ router.post('/', async (req, res) => {
         });
       }
 
-      if (Number(sp.so_luong) < soLuong) {
+      if (Number(sp.so_luong_ton) < soLuong) {
         await connection.rollback();
         return res.status(400).json({
           success: false,
-          message: `Sản phẩm "${sp.ten_sp}" chỉ còn ${sp.so_luong} sản phẩm trong kho.`
+          message: `Sản phẩm "${sp.ten_sp}" chỉ còn ${sp.so_luong_ton} sản phẩm trong kho.`
         });
       }
 
-      const donGiaBan = Number(sp.gia_goc);
+      const donGiaBan = Number(sp.gia_ban);
       const thanhTien = donGiaBan * soLuong;
       tongTienHang += thanhTien;
 
       normalizedItems.push({
-        ma_sp_sp: sp.stt,
+        ma_sp: sp.ma_sp,
         so_luong: soLuong,
         don_gia_ban: donGiaBan,
         thanh_tien: thanhTien
@@ -186,29 +196,26 @@ router.post('/', async (req, res) => {
 
     const tongThanhToan = tongTienHang + phiShip;
 
-    const [maxRows] = await connection.query(
-      'SELECT COALESCE(MAX(ma_dh), 0) + 1 AS nextMaDh FROM DONHANG FOR UPDATE'
-    );
-    const maDh = Number(maxRows[0].nextMaDh);
-
-    await connection.query(
+    const [orderResult] = await connection.query(
       `INSERT INTO DONHANG
-        (ma_dh, ma_kh, ma_nv_duyet, nguoi_nhan, sdt_nhan, dia_chi_giao, phuong_thuc_tt, phi_van_chuyen, tong_thanh_toan, trang_thai_dh)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 'ChoXacNhan')`,
-      [maDh, maKh, tenNguoiNhan, sdtNhan, diaChiGiao, phuongThucTt, phiShip, tongThanhToan]
+        (ma_kh, ma_nv_duyet, nguoi_nhan, sdt_nhan, dia_chi_giao, phuong_thuc_tt, phi_van_chuyen, tong_thanh_toan, trang_thai_dh, ghi_chu)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'ChoXacNhan', ?)`,
+      [maKh, tenNguoiNhan, sdtNhan, diaChiGiao, phuongThucTt, phiShip, tongThanhToan, ghiChu]
     );
+
+    const maDh = orderResult.insertId;
 
     for (const line of normalizedItems) {
       await connection.query(
         `INSERT INTO CHITIET_DH
-          (ma_dh, ma_sp_sp, so_luong, don_gia_ban, thanh_tien)
+          (ma_dh, ma_sp, so_luong, don_gia_ban, thanh_tien)
          VALUES (?, ?, ?, ?, ?)`,
-        [maDh, line.ma_sp_sp, line.so_luong, line.don_gia_ban, line.thanh_tien]
+        [maDh, line.ma_sp, line.so_luong, line.don_gia_ban, line.thanh_tien]
       );
 
       await connection.query(
-        'UPDATE SANPHAM SET so_luong = GREATEST(so_luong - ?, 0) WHERE stt = ?',
-        [line.so_luong, line.ma_sp_sp]
+        'UPDATE SANPHAM SET so_luong_ton = GREATEST(so_luong_ton - ?, 0) WHERE ma_sp = ?',
+        [line.so_luong, line.ma_sp]
       );
     }
 
@@ -239,7 +246,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Sửa thông tin đơn hàng (CHỈ cho phép khi trang_thai_dh = 'ChoXacNhan')
+// Sửa thông tin đơn hàng (CHỈ khi trang_thai_dh = 'ChoXacNhan')
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
   const tenNguoiNhan = String(req.body.nguoi_nhan || '').trim();
@@ -247,6 +254,7 @@ router.put('/:id', async (req, res) => {
   const diaChiGiao = String(req.body.dia_chi_giao || '').trim();
   const phuongThucTt = String(req.body.phuong_thuc_tt || 'COD').trim();
   const phiShip = Number(req.body.phi_van_chuyen) >= 0 ? Number(req.body.phi_van_chuyen) : 0;
+  const ghiChu = req.body.ghi_chu !== undefined ? String(req.body.ghi_chu || '').trim() || null : undefined;
 
   if (!tenNguoiNhan || !sdtNhan || !diaChiGiao) {
     return res.status(400).json({
@@ -264,7 +272,7 @@ router.put('/:id', async (req, res) => {
 
   try {
     const [orderRows] = await db.query(
-      'SELECT ma_dh, trang_thai_dh, phi_van_chuyen, tong_thanh_toan FROM DONHANG WHERE ma_dh = ? LIMIT 1',
+      'SELECT ma_dh, trang_thai_dh, phi_van_chuyen, tong_thanh_toan, ghi_chu FROM DONHANG WHERE ma_dh = ? LIMIT 1',
       [id]
     );
 
@@ -293,11 +301,14 @@ router.put('/:id', async (req, res) => {
         ? tongTienHang + phiShip
         : Math.max(0, Number(currentOrder.tong_thanh_toan) - Number(currentOrder.phi_van_chuyen || 0)) + phiShip;
 
+    const finalGhiChu = ghiChu !== undefined ? ghiChu : currentOrder.ghi_chu;
+
     await db.query(
       `UPDATE DONHANG
-       SET nguoi_nhan = ?, sdt_nhan = ?, dia_chi_giao = ?, phuong_thuc_tt = ?, phi_van_chuyen = ?, tong_thanh_toan = ?
+       SET nguoi_nhan = ?, sdt_nhan = ?, dia_chi_giao = ?, phuong_thuc_tt = ?,
+           phi_van_chuyen = ?, tong_thanh_toan = ?, ghi_chu = ?
        WHERE ma_dh = ?`,
-      [tenNguoiNhan, sdtNhan, diaChiGiao, phuongThucTt, phiShip, newTongThanhToan, id]
+      [tenNguoiNhan, sdtNhan, diaChiGiao, phuongThucTt, phiShip, newTongThanhToan, finalGhiChu, id]
     );
 
     res.json({ success: true, message: 'Cập nhật thông tin đơn hàng thành công!' });
@@ -341,26 +352,26 @@ router.put('/:id/status', async (req, res) => {
 
     if (oldStatus !== 'DaHuy' && trangThaiDh === 'DaHuy') {
       const [items] = await connection.query(
-        'SELECT ma_sp_sp, so_luong FROM CHITIET_DH WHERE ma_dh = ?',
+        'SELECT ma_sp, so_luong FROM CHITIET_DH WHERE ma_dh = ?',
         [id]
       );
       for (const item of items) {
         await connection.query(
-          'UPDATE SANPHAM SET so_luong = so_luong + ? WHERE stt = ?',
-          [item.so_luong, item.ma_sp_sp]
+          'UPDATE SANPHAM SET so_luong_ton = so_luong_ton + ? WHERE ma_sp = ?',
+          [item.so_luong, item.ma_sp]
         );
       }
     }
 
     if (oldStatus === 'DaHuy' && trangThaiDh !== 'DaHuy') {
       const [items] = await connection.query(
-        'SELECT ma_sp_sp, so_luong FROM CHITIET_DH WHERE ma_dh = ?',
+        'SELECT ma_sp, so_luong FROM CHITIET_DH WHERE ma_dh = ?',
         [id]
       );
       for (const item of items) {
         await connection.query(
-          'UPDATE SANPHAM SET so_luong = GREATEST(so_luong - ?, 0) WHERE stt = ?',
-          [item.so_luong, item.ma_sp_sp]
+          'UPDATE SANPHAM SET so_luong_ton = GREATEST(so_luong_ton - ?, 0) WHERE ma_sp = ?',
+          [item.so_luong, item.ma_sp]
         );
       }
     }
@@ -386,7 +397,7 @@ router.put('/:id/status', async (req, res) => {
   }
 });
 
-// Xóa đơn hàng (CHỈ cho phép khi trang_thai_dh = 'ChoXacNhan')
+// Xóa đơn hàng (CHỈ khi trang_thai_dh = 'ChoXacNhan')
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
   let connection;
@@ -416,13 +427,13 @@ router.delete('/:id', async (req, res) => {
     }
 
     const [items] = await connection.query(
-      'SELECT ma_sp_sp, so_luong FROM CHITIET_DH WHERE ma_dh = ?',
+      'SELECT ma_sp, so_luong FROM CHITIET_DH WHERE ma_dh = ?',
       [id]
     );
     for (const item of items) {
       await connection.query(
-        'UPDATE SANPHAM SET so_luong = so_luong + ? WHERE stt = ?',
-        [item.so_luong, item.ma_sp_sp]
+        'UPDATE SANPHAM SET so_luong_ton = so_luong_ton + ? WHERE ma_sp = ?',
+        [item.so_luong, item.ma_sp]
       );
     }
 

@@ -3,15 +3,44 @@ const router = express.Router();
 const db = require('../config/db');
 
 const PHONE_REGEX = /^0\d{9}$/;
-const VALID_ROLES = ['Admin', 'QuanLy', 'NVBanHang', 'NVKho', 'KhachHang'];
 
-// Lấy danh sách người dùng
+const resolveVaiTroId = async (maVaiTroInput, tenVaiTroInput) => {
+  if (maVaiTroInput) {
+    const [byId] = await db.query(
+      'SELECT ma_vaitro FROM VAITRO WHERE ma_vaitro = ? LIMIT 1',
+      [Number(maVaiTroInput)]
+    );
+    if (byId.length > 0) return byId[0].ma_vaitro;
+  }
+
+  const cleanTen = String(tenVaiTroInput || 'KhachHang').trim();
+  const [byName] = await db.query(
+    'SELECT ma_vaitro FROM VAITRO WHERE ten_vaitro = ? LIMIT 1',
+    [cleanTen]
+  );
+  return byName[0]?.ma_vaitro || null;
+};
+
+// Lấy danh sách vai trò
+router.get('/vaitro', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM VAITRO ORDER BY ma_vaitro ASC');
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.sqlMessage || error.message });
+  }
+});
+
+// Lấy danh sách người dùng (JOIN VAITRO)
 router.get('/', async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT ma_nd, ten_vaitro, ho_ten, email, mat_khau, dien_thoai, dia_chi, trang_thai, ngay_them
-       FROM NGUOIDUNG
-       ORDER BY ma_nd ASC`
+      `SELECT nd.ma_nd, nd.ma_vaitro, vt.ten_vaitro, nd.ho_ten,
+              nd.ten_dang_nhap, nd.email, nd.mat_khau, nd.dien_thoai,
+              nd.dia_chi, nd.trang_thai, nd.ngay_tao
+       FROM NGUOIDUNG nd
+       INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
+       ORDER BY nd.ma_nd ASC`
     );
     res.json({ success: true, data: rows });
   } catch (error) {
@@ -22,24 +51,18 @@ router.get('/', async (req, res) => {
 // Thêm người dùng mới
 router.post('/', async (req, res) => {
   const hoTen = String(req.body.ho_ten || '').trim();
-  const email = String(req.body.email || '').trim();
+  const tenDangNhap = String(req.body.ten_dang_nhap || '').trim();
+  const emailRaw = String(req.body.email || '').trim();
+  const email = emailRaw || null;
   const matKhau = String(req.body.mat_khau || '').trim();
   const dienThoai = String(req.body.dien_thoai || '').trim();
   const diaChi = String(req.body.dia_chi || '').trim();
-  const tenVaiTro = String(req.body.ten_vaitro || 'KhachHang').trim();
   const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
 
-  if (!hoTen || !email || !matKhau || !dienThoai) {
+  if (!hoTen || !tenDangNhap || !matKhau || !dienThoai) {
     return res.status(400).json({
       success: false,
-      message: 'Vui lòng nhập đầy đủ Họ tên, Email / Tên đăng nhập, Mật khẩu và Số điện thoại!'
-    });
-  }
-
-  if (!VALID_ROLES.includes(tenVaiTro)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Vai trò không hợp lệ!'
+      message: 'Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập, Mật khẩu và Số điện thoại!'
     });
   }
 
@@ -51,87 +74,95 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    const [existing] = await db.query(
-      'SELECT ma_nd FROM NGUOIDUNG WHERE email = ? LIMIT 1',
-      [email]
-    );
-    if (existing.length > 0) {
-      return res.status(409).json({
+    const maVaiTro = await resolveVaiTroId(req.body.ma_vaitro, req.body.ten_vaitro);
+    if (!maVaiTro) {
+      return res.status(400).json({
         success: false,
-        message: 'Tên đăng nhập / Email này đã tồn tại!'
+        message: 'Vai trò không hợp lệ!'
       });
     }
 
-    const [maxRows] = await db.query(
-      'SELECT COALESCE(MAX(ma_nd), 0) + 1 AS nextId FROM NGUOIDUNG'
+    const [duplicate] = await db.query(
+      'SELECT ma_nd FROM NGUOIDUNG WHERE ten_dang_nhap = ? OR (email IS NOT NULL AND email = ?) OR dien_thoai = ? LIMIT 1',
+      [tenDangNhap, email, dienThoai]
     );
-    const nextMaNd = Number(maxRows[0].nextId);
+    if (duplicate.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Tên đăng nhập, Email hoặc Số điện thoại đã tồn tại!'
+      });
+    }
 
-    await db.query(
-      `INSERT INTO NGUOIDUNG (ma_nd, ten_vaitro, ho_ten, email, mat_khau, dien_thoai, dia_chi, trang_thai)
+    const [result] = await db.query(
+      `INSERT INTO NGUOIDUNG (ma_vaitro, ho_ten, ten_dang_nhap, email, mat_khau, dien_thoai, dia_chi, trang_thai)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nextMaNd, tenVaiTro, hoTen, email, matKhau, dienThoai, diaChi, trangThai]
+      [maVaiTro, hoTen, tenDangNhap, email, matKhau, dienThoai, diaChi, trangThai]
     );
 
     res.status(201).json({
       success: true,
       message: 'Thêm người dùng thành công!',
-      id: nextMaNd
+      id: result.insertId
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.sqlMessage || error.message });
   }
 });
 
-// Cập nhật thông tin người dùng
+// Cập nhật người dùng
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
   const hoTen = String(req.body.ho_ten || '').trim();
-  const email = String(req.body.email || '').trim();
+  const tenDangNhap = String(req.body.ten_dang_nhap || '').trim();
+  const emailRaw = String(req.body.email || '').trim();
+  const email = emailRaw || null;
   const matKhau = String(req.body.mat_khau || '').trim();
   const dienThoai = String(req.body.dien_thoai || '').trim();
   const diaChi = String(req.body.dia_chi || '').trim();
-  const tenVaiTro = String(req.body.ten_vaitro || 'KhachHang').trim();
   const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
 
-  if (!hoTen || !email || !matKhau || !dienThoai) {
+  if (!hoTen || !tenDangNhap || !matKhau || !dienThoai) {
     return res.status(400).json({
       success: false,
-      message: 'Vui lòng nhập đầy đủ Họ tên, Email / Tên đăng nhập, Mật khẩu và Số điện thoại!'
-    });
-  }
-
-  if (!VALID_ROLES.includes(tenVaiTro)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Vai trò không hợp lệ!'
+      message: 'Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập, Mật khẩu và Số điện thoại!'
     });
   }
 
   if (!PHONE_REGEX.test(dienThoai)) {
     return res.status(400).json({
       success: false,
-      message: 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0!'
+      message: 'Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!'
     });
   }
 
   try {
+    const maVaiTro = await resolveVaiTroId(req.body.ma_vaitro, req.body.ten_vaitro);
+    if (!maVaiTro) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vai trò không hợp lệ!'
+      });
+    }
+
     const [duplicate] = await db.query(
-      'SELECT ma_nd FROM NGUOIDUNG WHERE email = ? AND ma_nd != ? LIMIT 1',
-      [email, id]
+      `SELECT ma_nd FROM NGUOIDUNG
+       WHERE ma_nd != ? AND (ten_dang_nhap = ? OR (email IS NOT NULL AND email = ?) OR dien_thoai = ?)
+       LIMIT 1`,
+      [id, tenDangNhap, email, dienThoai]
     );
     if (duplicate.length > 0) {
       return res.status(409).json({
         success: false,
-        message: 'Tên đăng nhập / Email đã được sử dụng bởi tài khoản khác!'
+        message: 'Tên đăng nhập, Email hoặc Số điện thoại đã được dùng bởi tài khoản khác!'
       });
     }
 
     await db.query(
       `UPDATE NGUOIDUNG
-       SET ten_vaitro = ?, ho_ten = ?, email = ?, mat_khau = ?, dien_thoai = ?, dia_chi = ?, trang_thai = ?
+       SET ma_vaitro = ?, ho_ten = ?, ten_dang_nhap = ?, email = ?, mat_khau = ?,
+           dien_thoai = ?, dia_chi = ?, trang_thai = ?
        WHERE ma_nd = ?`,
-      [tenVaiTro, hoTen, email, matKhau, dienThoai, diaChi, trangThai, id]
+      [maVaiTro, hoTen, tenDangNhap, email, matKhau, dienThoai, diaChi, trangThai, id]
     );
 
     res.json({ success: true, message: 'Cập nhật người dùng thành công!' });
@@ -150,7 +181,7 @@ router.delete('/:id', async (req, res) => {
     if (error.code === 'ER_ROW_IS_REFERENCED_2') {
       return res.status(400).json({
         success: false,
-        message: 'Không thể xóa người dùng đã có đơn hàng liên kết! Hãy chuyển trạng thái sang "Ngừng hoạt động".'
+        message: 'Không thể xóa người dùng đã có đơn hàng liên kết! Hãy chuyển trạng thái sang "Đã khóa".'
       });
     }
     res.status(500).json({ success: false, message: error.sqlMessage || error.message });

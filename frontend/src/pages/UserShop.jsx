@@ -35,7 +35,8 @@ function UserShop({ user, onLogout }) {
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState(user?.fullName || user?.username || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
-  const [shippingAddress, setShippingAddress] = useState('');
+  const [shippingAddress, setShippingAddress] = useState(user?.address || '');
+  const [orderNote, setOrderNote] = useState('');
 
   const featuredRef = useRef(null);
   const footerRef = useRef(null);
@@ -46,7 +47,7 @@ function UserShop({ user, onLogout }) {
     try {
       const res = await API.get('/api/sanpham');
       if (res.data.success) {
-        const sortedData = [...res.data.data].sort((a, b) => Number(a.stt) - Number(b.stt));
+        const sortedData = [...res.data.data].sort((a, b) => Number(a.ma_sp) - Number(b.ma_sp));
         setProducts(sortedData);
       }
     } catch (err) {
@@ -65,7 +66,7 @@ function UserShop({ user, onLogout }) {
     const matchKeyword =
       !keyword ||
       item.ten_sp?.toLowerCase().includes(keyword) ||
-      item.ma_sp?.toLowerCase().includes(keyword) ||
+      item.ma_sku?.toLowerCase().includes(keyword) ||
       item.ten_danh_muc?.toLowerCase().includes(keyword) ||
       item.mo_ta_chi_tiet?.toLowerCase().includes(keyword);
 
@@ -85,22 +86,22 @@ function UserShop({ user, onLogout }) {
   };
 
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const totalCartAmount = cartItems.reduce((sum, item) => sum + Number(item.gia_goc) * item.quantity, 0);
+  const totalCartAmount = cartItems.reduce((sum, item) => sum + Number(item.gia_ban) * item.quantity, 0);
 
   const handleAddToCart = (item, qty = 1) => {
     setCartItems((prev) => {
-      const existing = prev.find((c) => c.stt === item.stt);
+      const existing = prev.find((c) => c.ma_sp === item.ma_sp);
       if (existing) {
-        return prev.map((c) => (c.stt === item.stt ? { ...c, quantity: c.quantity + qty } : c));
+        return prev.map((c) => (c.ma_sp === item.ma_sp ? { ...c, quantity: c.quantity + qty } : c));
       }
       return [...prev, { ...item, quantity: qty }];
     });
   };
 
-  const handleUpdateCartQty = (stt, delta) => {
+  const handleUpdateCartQty = (maSp, delta) => {
     setCartItems((prev) =>
       prev
-        .map((c) => (c.stt === stt ? { ...c, quantity: c.quantity + delta } : c))
+        .map((c) => (c.ma_sp === maSp ? { ...c, quantity: c.quantity + delta } : c))
         .filter((c) => c.quantity > 0)
     );
   };
@@ -111,7 +112,7 @@ function UserShop({ user, onLogout }) {
       return false;
     }
     if (!PHONE_REGEX.test(customerPhone.trim())) {
-      alert('Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0!');
+      alert('Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!');
       return false;
     }
     return true;
@@ -132,22 +133,24 @@ function UserShop({ user, onLogout }) {
         dia_chi_giao: shippingAddress.trim(),
         phuong_thuc_tt: 'COD',
         phi_van_chuyen: 0,
+        ghi_chu: orderNote.trim() || null,
         items: [
           {
-            stt: selectedProduct.stt,
+            ma_sp: selectedProduct.ma_sp,
             so_luong: quantity
           }
         ]
       });
 
       if (res.data.success) {
-        const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_goc) * quantity;
+        const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_ban) * quantity;
         alert(
           `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}", ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm giao hàng cho bạn!`
         );
         setSelectedProduct(null);
         setQuantity(1);
-        setShippingAddress('');
+        setOrderNote('');
+        fetchProducts();
       }
     } catch (err) {
       alert('Đặt hàng thất bại: ' + (err.response?.data?.message || err.message));
@@ -171,8 +174,9 @@ function UserShop({ user, onLogout }) {
         dia_chi_giao: shippingAddress.trim(),
         phuong_thuc_tt: 'COD',
         phi_van_chuyen: 0,
+        ghi_chu: orderNote.trim() || null,
         items: cartItems.map((item) => ({
-          stt: item.stt,
+          ma_sp: item.ma_sp,
           so_luong: item.quantity
         }))
       });
@@ -184,7 +188,8 @@ function UserShop({ user, onLogout }) {
         );
         setCartItems([]);
         setShowCartModal(false);
-        setShippingAddress('');
+        setOrderNote('');
+        fetchProducts();
       }
     } catch (err) {
       alert('Đặt hàng thất bại: ' + (err.response?.data?.message || err.message));
@@ -501,7 +506,7 @@ function UserShop({ user, onLogout }) {
             {openDropdown === 'account' && (
               <div style={{ ...dropdownBoxStyle, left: 'auto', right: 0, minWidth: '190px' }}>
                 <div style={{ padding: '8px 12px', fontSize: '13px', color: '#735754', borderBottom: '1px solid #F1E3E0' }}>
-                  Xin chào, <strong style={{ color: '#4B3635' }}>{user?.username || 'Khách'}</strong>
+                  Xin chào, <strong style={{ color: '#4B3635' }}>{user?.fullName || user?.username || 'Khách'}</strong>
                 </div>
                 {onLogout && (
                   <button
@@ -825,7 +830,7 @@ function UserShop({ user, onLogout }) {
 
               return (
                 <article
-                  key={item.stt}
+                  key={item.ma_sp}
                   className="arent-product-card"
                   onClick={() => {
                     setQuantity(1);
@@ -900,7 +905,7 @@ function UserShop({ user, onLogout }) {
                       color: '#DB5898'
                     }}
                   >
-                    {Number(item.gia_goc).toLocaleString('vi-VN')}VND
+                    {Number(item.gia_ban).toLocaleString('vi-VN')}VND
                   </div>
                 </article>
               );
@@ -958,16 +963,16 @@ function UserShop({ user, onLogout }) {
               Đặt mua sản phẩm
             </h3>
             <p style={{ margin: '0 0 6px 0', fontSize: '14px', color: '#4B3635' }}>
-              Sản phẩm: <strong>{selectedProduct.ten_sp}</strong> (Mã SP: {selectedProduct.ma_sp})
+              Sản phẩm: <strong>{selectedProduct.ten_sp}</strong> (Mã SP: {selectedProduct.ma_sku})
             </p>
             <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: '#735754' }}>
               {selectedProduct.ten_danh_muc ? `Danh mục: ${selectedProduct.ten_danh_muc}` : ''}
-              {selectedProduct.ten_danh_muc && selectedProduct.so_luong !== undefined ? ' • ' : ''}
-              {selectedProduct.so_luong !== undefined ? `Còn: ${selectedProduct.so_luong}` : ''}
+              {selectedProduct.ten_danh_muc && selectedProduct.so_luong_ton !== undefined ? ' • ' : ''}
+              {selectedProduct.so_luong_ton !== undefined ? `Còn: ${selectedProduct.so_luong_ton}` : ''}
             </p>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <span style={{ fontSize: '16px', fontWeight: '800', color: '#DB5898' }}>
-                {Number(selectedProduct.gia_goc).toLocaleString('vi-VN')}VND
+                {Number(selectedProduct.gia_ban).toLocaleString('vi-VN')}VND
               </span>
               <span style={{ fontSize: '12px', fontWeight: '700', color: Number(selectedProduct.trang_thai) !== 0 ? '#2F855A' : '#C53030' }}>
                 {Number(selectedProduct.trang_thai) !== 0 ? 'Đang bán' : 'Ngừng bán'}
@@ -1035,10 +1040,23 @@ function UserShop({ user, onLogout }) {
                 />
               </div>
 
+              <div>
+                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
+                  Ghi chú (tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  value={orderNote}
+                  onChange={(e) => setOrderNote(e.target.value)}
+                  placeholder="VD: Giao giờ hành chính, gọi trước khi giao..."
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px' }}
+                />
+              </div>
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                 <span style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
                 <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>
-                  {(Number(selectedProduct.gia_goc) * quantity).toLocaleString('vi-VN')}VND
+                  {(Number(selectedProduct.gia_ban) * quantity).toLocaleString('vi-VN')}VND
                 </span>
               </div>
 
@@ -1127,7 +1145,7 @@ function UserShop({ user, onLogout }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '220px', overflowY: 'auto' }}>
                   {cartItems.map((item) => (
                     <div
-                      key={item.stt}
+                      key={item.ma_sp}
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -1141,13 +1159,13 @@ function UserShop({ user, onLogout }) {
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: '700', fontSize: '14px' }}>{item.ten_sp}</div>
                         <div style={{ fontSize: '13px', fontWeight: '700', color: '#DB5898' }}>
-                          {Number(item.gia_goc).toLocaleString('vi-VN')}VND
+                          {Number(item.gia_ban).toLocaleString('vi-VN')}VND
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <button
                           type="button"
-                          onClick={() => handleUpdateCartQty(item.stt, -1)}
+                          onClick={() => handleUpdateCartQty(item.ma_sp, -1)}
                           style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}
                         >
                           -
@@ -1157,7 +1175,7 @@ function UserShop({ user, onLogout }) {
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleUpdateCartQty(item.stt, 1)}
+                          onClick={() => handleUpdateCartQty(item.ma_sp, 1)}
                           style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}
                         >
                           +
@@ -1165,7 +1183,7 @@ function UserShop({ user, onLogout }) {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setCartItems((prev) => prev.filter((c) => c.stt !== item.stt))}
+                        onClick={() => setCartItems((prev) => prev.filter((c) => c.ma_sp !== item.ma_sp))}
                         style={{ background: 'none', border: 'none', color: '#A94442', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
                       >
                         Xóa
@@ -1195,6 +1213,13 @@ function UserShop({ user, onLogout }) {
                   value={shippingAddress}
                   onChange={(e) => setShippingAddress(e.target.value)}
                   placeholder="Địa chỉ giao hàng *"
+                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px' }}
+                />
+                <input
+                  type="text"
+                  value={orderNote}
+                  onChange={(e) => setOrderNote(e.target.value)}
+                  placeholder="Ghi chú đơn hàng (tùy chọn)"
                   style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px' }}
                 />
 

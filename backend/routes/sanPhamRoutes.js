@@ -2,8 +2,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 
-function formatTitleCase(str) {
-  return String(str || '')
+const formatTitleCase = (str) =>
+  String(str || '')
     .trim()
     .replace(/\s+/g, ' ')
     .split(' ')
@@ -14,9 +14,8 @@ function formatTitleCase(str) {
         word.slice(1).toLocaleLowerCase('vi-VN')
     )
     .join(' ');
-}
 
-function buildPrefix(tenSp) {
+const buildSkuPrefix = (tenSp) => {
   const clean = String(tenSp || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -26,218 +25,237 @@ function buildPrefix(tenSp) {
     .trim();
 
   if (!clean) return 'SP';
+  return (
+    clean
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w[0].toUpperCase())
+      .join('')
+      .slice(0, 3) || 'SP'
+  );
+};
 
-  const initials = clean
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => word[0].toUpperCase())
-    .join('')
-    .slice(0, 3);
-
-  return initials || 'SP';
-}
-
-async function generateUniqueMaSp(tenSp, excludeStt = null) {
-  const prefix = buildPrefix(tenSp);
-  const digitLen = 5 - prefix.length;
-  const maxNumber = Math.pow(10, digitLen) - 1;
-
-  const sql = excludeStt
-    ? 'SELECT ma_sp FROM SANPHAM WHERE ma_sp LIKE ? AND stt != ?'
-    : 'SELECT ma_sp FROM SANPHAM WHERE ma_sp LIKE ?';
-  const params = excludeStt ? [`${prefix}%`, excludeStt] : [`${prefix}%`];
-
-  const [existingRows] = await db.query(sql, params);
-  const existingSet = new Set(
-    existingRows.map((r) => String(r.ma_sp || '').trim().toUpperCase())
+const generateUniqueSku = async (tenSp, excludeMaSp = null) => {
+  const prefix = buildSkuPrefix(tenSp);
+  const [rows] = await db.query(
+    'SELECT ma_sp, ma_sku FROM SANPHAM WHERE ma_sku LIKE ?',
+    [`${prefix}%`]
   );
 
-  for (let i = 1; i <= maxNumber; i++) {
-    const suffix = String(i).padStart(digitLen, '0');
-    const candidate = `${prefix}${suffix}`;
-    if (!existingSet.has(candidate)) {
-      return candidate;
+  const usedNumbers = new Set();
+  for (const r of rows) {
+    if (excludeMaSp && Number(r.ma_sp) === Number(excludeMaSp)) continue;
+    const suffix = String(r.ma_sku || '').slice(prefix.length);
+    if (/^\d+$/.test(suffix)) {
+      usedNumbers.add(Number(suffix));
     }
   }
 
-  return `${prefix}${String(maxNumber).padStart(digitLen, '0')}`;
-}
+  let seq = 1;
+  while (usedNumbers.has(seq)) {
+    seq += 1;
+  }
+  const padLen = Math.max(2, 5 - prefix.length);
+  return `${prefix}${String(seq).padStart(padLen, '0')}`.slice(0, 10);
+};
 
-// Lấy danh sách sản phẩm
-router.get('/', async (req, res) => {
+const resolveDanhMucId = async (maDmInput, tenDmInput) => {
+  if (maDmInput) {
+    const [byId] = await db.query(
+      'SELECT ma_dm FROM DANHMUC WHERE ma_dm = ? LIMIT 1',
+      [Number(maDmInput)]
+    );
+    if (byId.length > 0) return byId[0].ma_dm;
+  }
+
+  const cleanTenDm = String(tenDmInput || '').trim();
+  if (cleanTenDm) {
+    const [byName] = await db.query(
+      'SELECT ma_dm FROM DANHMUC WHERE ten_dm = ? LIMIT 1',
+      [cleanTenDm]
+    );
+    if (byName.length > 0) return byName[0].ma_dm;
+
+    const [inserted] = await db.query(
+      'INSERT INTO DANHMUC (ten_dm, mo_ta, trang_thai) VALUES (?, ?, 1)',
+      [cleanTenDm, `Danh mục ${cleanTenDm}`]
+    );
+    return inserted.insertId;
+  }
+
+  return null;
+};
+
+// Lấy danh sách danh mục
+router.get('/danhmuc', async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT * FROM SANPHAM ORDER BY stt DESC');
+    const [rows] = await db.query('SELECT * FROM DANHMUC ORDER BY ma_dm ASC');
     res.json({ success: true, data: rows });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.sqlMessage || error.message });
+  }
+});
+
+// Lấy danh sách sản phẩm (JOIN DANHMUC, trả thêm alias stt/ma_sp/so_luong/gia_goc để tương thích UI)
+router.get('/', async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT sp.ma_sp, sp.ma_sku, sp.ma_dm, dm.ten_dm AS ten_danh_muc,
+              sp.ten_sp, sp.so_luong_ton, sp.gia_ban, sp.hinh_anh,
+              sp.mo_ta_chi_tiet, sp.trang_thai, sp.ngay_tao,
+              sp.ma_sp AS stt, sp.so_luong_ton AS so_luong, sp.gia_ban AS gia_goc
+       FROM SANPHAM sp
+       INNER JOIN DANHMUC dm ON dm.ma_dm = sp.ma_dm
+       ORDER BY sp.ma_sp ASC`
+    );
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.sqlMessage || error.message });
   }
 });
 
 // Thêm sản phẩm mới
 router.post('/', async (req, res) => {
-  const {
-    ten_sp,
-    ten_danh_muc,
-    so_luong,
-    gia_goc,
-    hinh_anh,
-    mo_ta_chi_tiet,
-    trang_thai
-  } = req.body;
+  const formattedTenSp = formatTitleCase(req.body.ten_sp);
+  const giaBan = Number(req.body.gia_ban ?? req.body.gia_goc);
+  const soLuongTon = Number(req.body.so_luong_ton ?? req.body.so_luong ?? 0);
+  const hinhAnh = req.body.hinh_anh ? String(req.body.hinh_anh).trim() : null;
+  const moTaChiTiet = req.body.mo_ta_chi_tiet ? String(req.body.mo_ta_chi_tiet).trim() : null;
+  const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
 
-  const formattedTenSp = formatTitleCase(ten_sp);
-
-  if (!formattedTenSp) {
+  if (!formattedTenSp || !giaBan) {
     return res.status(400).json({
       success: false,
-      message: 'Vui lòng nhập tên sản phẩm!'
+      message: 'Vui lòng điền đầy đủ Tên sản phẩm và Giá bán!'
     });
   }
 
-  if (!ten_danh_muc || !String(ten_danh_muc).trim()) {
-    return res.status(400).json({
-      success: false,
-      message: 'Vui lòng chọn hoặc nhập tên danh mục!'
-    });
-  }
-
-  if (Number(gia_goc) < 100000) {
+  if (giaBan < 100000) {
     return res.status(400).json({
       success: false,
       message: 'Giá sản phẩm phải từ 100.000 đ trở lên!'
     });
   }
 
-  try {
-    const autoMaSp = await generateUniqueMaSp(formattedTenSp);
-
-    const [result] = await db.query(
-      `INSERT INTO SANPHAM
-        (ten_sp, ma_sp, ten_danh_muc, so_luong, gia_goc, hinh_anh, mo_ta_chi_tiet, trang_thai)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        formattedTenSp,
-        autoMaSp,
-        String(ten_danh_muc).trim(),
-        Number(so_luong) >= 0 ? Number(so_luong) : 0,
-        Number(gia_goc),
-        hinh_anh || null,
-        mo_ta_chi_tiet ? String(mo_ta_chi_tiet).trim() : null,
-        trang_thai ?? 1
-      ]
-    );
-    res.status(201).json({
-      success: true,
-      id: result.insertId,
-      ma_sp: autoMaSp,
-      ten_sp: formattedTenSp
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.sqlMessage || error.message });
-  }
-});
-
-// Cập nhật sản phẩm theo stt (tự động đổi lại ma_sp nếu tên sản phẩm thay đổi)
-router.put('/:id', async (req, res) => {
-  const { id } = req.params;
-  const {
-    ten_sp,
-    ma_sp,
-    ten_danh_muc,
-    so_luong,
-    gia_goc,
-    hinh_anh,
-    mo_ta_chi_tiet,
-    trang_thai
-  } = req.body;
-
-  const formattedTenSp = formatTitleCase(ten_sp);
-
-  if (!formattedTenSp) {
+  if (soLuongTon < 0) {
     return res.status(400).json({
       success: false,
-      message: 'Vui lòng nhập tên sản phẩm!'
-    });
-  }
-
-  if (!ten_danh_muc || !String(ten_danh_muc).trim()) {
-    return res.status(400).json({
-      success: false,
-      message: 'Vui lòng chọn hoặc nhập tên danh mục!'
-    });
-  }
-
-  if (Number(gia_goc) < 100000) {
-    return res.status(400).json({
-      success: false,
-      message: 'Giá sản phẩm phải từ 100.000 đ trở lên!'
+      message: 'Số lượng tồn không được nhỏ hơn 0!'
     });
   }
 
   try {
-    const [currentRows] = await db.query(
-      'SELECT ten_sp, ma_sp FROM SANPHAM WHERE stt = ? LIMIT 1',
-      [id]
-    );
-
-    if (currentRows.length === 0) {
-      return res.status(404).json({
+    const maDm = await resolveDanhMucId(req.body.ma_dm, req.body.ten_danh_muc);
+    if (!maDm) {
+      return res.status(400).json({
         success: false,
-        message: 'Không tìm thấy sản phẩm cần cập nhật!'
+        message: 'Vui lòng chọn danh mục hợp lệ!'
       });
     }
 
-    const oldTenSp = formatTitleCase(currentRows[0].ten_sp);
-    const oldMaSp = String(currentRows[0].ma_sp || '').trim().toUpperCase().slice(0, 5);
-    const inputMaSp = String(ma_sp || '').trim().toUpperCase().slice(0, 5);
+    const maSku = await generateUniqueSku(formattedTenSp);
 
-    let nextMaSp = inputMaSp || oldMaSp;
-
-    // Nếu tên sản phẩm thay đổi hoặc mã hiện tại chưa khớp tiền tố tên mới -> sinh lại mã mới
-    const expectedPrefix = buildPrefix(formattedTenSp);
-    if (
-      formattedTenSp !== oldTenSp ||
-      !nextMaSp ||
-      !nextMaSp.startsWith(expectedPrefix)
-    ) {
-      nextMaSp = await generateUniqueMaSp(formattedTenSp, id);
-    }
-
-    await db.query(
-      `UPDATE SANPHAM
-       SET ten_sp = ?, ma_sp = ?, ten_danh_muc = ?, so_luong = ?, gia_goc = ?, hinh_anh = ?, mo_ta_chi_tiet = ?, trang_thai = ?
-       WHERE stt = ?`,
-      [
-        formattedTenSp,
-        nextMaSp,
-        String(ten_danh_muc).trim(),
-        Number(so_luong) >= 0 ? Number(so_luong) : 0,
-        Number(gia_goc),
-        hinh_anh || null,
-        mo_ta_chi_tiet ? String(mo_ta_chi_tiet).trim() : null,
-        trang_thai ?? 1,
-        id
-      ]
+    const [result] = await db.query(
+      `INSERT INTO SANPHAM (ma_sku, ma_dm, ten_sp, so_luong_ton, gia_ban, hinh_anh, mo_ta_chi_tiet, trang_thai)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [maSku, maDm, formattedTenSp, soLuongTon, giaBan, hinhAnh, moTaChiTiet, trangThai]
     );
 
-    res.json({
+    res.status(201).json({
       success: true,
-      message: 'Cập nhật thành công',
-      ma_sp: nextMaSp,
-      ten_sp: formattedTenSp
+      message: 'Thêm sản phẩm thành công!',
+      id: result.insertId,
+      ma_sku: maSku
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.sqlMessage || error.message });
   }
 });
 
-// Xóa sản phẩm theo stt
+// Cập nhật sản phẩm theo ma_sp
+router.put('/:id', async (req, res) => {
+  const { id } = req.params;
+  const formattedTenSp = formatTitleCase(req.body.ten_sp);
+  const giaBan = Number(req.body.gia_ban ?? req.body.gia_goc);
+  const soLuongTon = Number(req.body.so_luong_ton ?? req.body.so_luong ?? 0);
+  const hinhAnh = req.body.hinh_anh ? String(req.body.hinh_anh).trim() : null;
+  const moTaChiTiet = req.body.mo_ta_chi_tiet ? String(req.body.mo_ta_chi_tiet).trim() : null;
+  const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
+
+  if (!formattedTenSp || !giaBan) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng điền đầy đủ Tên sản phẩm và Giá bán!'
+    });
+  }
+
+  if (giaBan < 100000) {
+    return res.status(400).json({
+      success: false,
+      message: 'Giá sản phẩm phải từ 100.000 đ trở lên!'
+    });
+  }
+
+  if (soLuongTon < 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Số lượng tồn không được nhỏ hơn 0!'
+    });
+  }
+
+  try {
+    const [existingRows] = await db.query(
+      'SELECT ma_sp, ten_sp, ma_sku FROM SANPHAM WHERE ma_sp = ? LIMIT 1',
+      [id]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: `Không tìm thấy sản phẩm #${id}.`
+      });
+    }
+
+    const maDm = await resolveDanhMucId(req.body.ma_dm, req.body.ten_danh_muc);
+    if (!maDm) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng chọn danh mục hợp lệ!'
+      });
+    }
+
+    const oldName = formatTitleCase(existingRows[0].ten_sp);
+    const maSku =
+      oldName !== formattedTenSp
+        ? await generateUniqueSku(formattedTenSp, id)
+        : existingRows[0].ma_sku;
+
+    await db.query(
+      `UPDATE SANPHAM
+       SET ma_sku = ?, ma_dm = ?, ten_sp = ?, so_luong_ton = ?, gia_ban = ?,
+           hinh_anh = ?, mo_ta_chi_tiet = ?, trang_thai = ?
+       WHERE ma_sp = ?`,
+      [maSku, maDm, formattedTenSp, soLuongTon, giaBan, hinhAnh, moTaChiTiet, trangThai, id]
+    );
+
+    res.json({ success: true, message: 'Cập nhật sản phẩm thành công!', ma_sku: maSku });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.sqlMessage || error.message });
+  }
+});
+
+// Xóa sản phẩm theo ma_sp
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
   try {
-    await db.query('DELETE FROM SANPHAM WHERE stt = ?', [id]);
-    res.json({ success: true, message: 'Xóa thành công' });
+    await db.query('DELETE FROM SANPHAM WHERE ma_sp = ?', [id]);
+    res.json({ success: true, message: 'Xóa sản phẩm thành công!' });
   } catch (error) {
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+      return res.status(400).json({
+        success: false,
+        message: 'Không thể xóa sản phẩm đã có trong đơn hàng! Hãy chuyển sang "Ngừng bán".'
+      });
+    }
     res.status(500).json({ success: false, message: error.sqlMessage || error.message });
   }
 });

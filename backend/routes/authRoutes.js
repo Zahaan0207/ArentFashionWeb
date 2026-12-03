@@ -4,22 +4,24 @@ const db = require('../config/db');
 
 const PHONE_REGEX = /^0\d{9}$/;
 
+// Đăng nhập (hỗ trợ nhập ten_dang_nhap hoặc email)
 router.post('/login', async (req, res) => {
-  const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+  const loginInput = typeof req.body.email === 'string' ? req.body.email.trim() : '';
   const password = typeof req.body.password === 'string' ? req.body.password : '';
 
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Vui lòng nhập tên đăng nhập và mật khẩu.' });
+  if (!loginInput || !password) {
+    return res.status(400).json({ message: 'Vui lòng nhập Tên đăng nhập / Email và Mật khẩu.' });
   }
 
   try {
     const [rows] = await db.query(
-      `SELECT nd.ma_nd, nd.ho_ten, nd.email, nd.mat_khau, nd.dien_thoai, nd.trang_thai, nd.ten_vaitro
+      `SELECT nd.ma_nd, nd.ho_ten, nd.ten_dang_nhap, nd.email, nd.mat_khau,
+              nd.dien_thoai, nd.dia_chi, nd.trang_thai, vt.ten_vaitro
        FROM NGUOIDUNG nd
-       INNER JOIN VAITRO vt ON vt.ten_vaitro = nd.ten_vaitro
-       WHERE nd.email = ?
+       INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
+       WHERE nd.ten_dang_nhap = ? OR nd.email = ?
        LIMIT 1`,
-      [email]
+      [loginInput, loginInput]
     );
 
     const user = rows[0];
@@ -34,10 +36,13 @@ router.post('/login', async (req, res) => {
     return res.json({
       user: {
         id: user.ma_nd,
-        username: user.email,
+        username: user.ten_dang_nhap,
+        email: user.email || '',
         fullName: user.ho_ten,
         phone: user.dien_thoai || '',
-        role: user.ten_vaitro === 'Admin' ? 'admin' : 'user'
+        address: user.dia_chi || '',
+        role: user.ten_vaitro === 'Admin' ? 'admin' : 'user',
+        roleName: user.ten_vaitro
       }
     });
   } catch (error) {
@@ -46,44 +51,60 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Đăng ký thành viên mới (mặc định vai trò KhachHang)
 router.post('/signup', async (req, res) => {
-  const email = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+  const rawLogin = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body.password === 'string' ? req.body.password : '';
   const fullName = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : '';
   const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() : '';
 
-  if (!email || !password || !fullName || !phone) {
+  if (!rawLogin || !password || !fullName || !phone) {
     return res.status(400).json({ message: 'Vui lòng nhập đầy đủ thông tin.' });
   }
 
   if (!PHONE_REGEX.test(phone)) {
     return res.status(400).json({
-      message: 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.'
+      message: 'Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!'
     });
   }
 
+  // Nếu người dùng nhập dạng email thì tách phần trước @ làm ten_dang_nhap và lưu cả email
+  const isEmail = rawLogin.includes('@');
+  const tenDangNhap = isEmail ? rawLogin.split('@')[0].trim() : rawLogin;
+  const email = isEmail ? rawLogin : null;
+
   try {
     const [existing] = await db.query(
-      'SELECT ma_nd FROM NGUOIDUNG WHERE email = ? LIMIT 1',
-      [email]
+      'SELECT ma_nd FROM NGUOIDUNG WHERE ten_dang_nhap = ? OR (email IS NOT NULL AND email = ?) OR dien_thoai = ? LIMIT 1',
+      [tenDangNhap, email, phone]
     );
     if (existing.length > 0) {
-      return res.status(409).json({ message: 'Tài khoản đã tồn tại.' });
+      return res.status(409).json({
+        message: 'Tên đăng nhập, Email hoặc Số điện thoại đã tồn tại!'
+      });
     }
 
+    const [roleRows] = await db.query(
+      "SELECT ma_vaitro FROM VAITRO WHERE ten_vaitro = 'KhachHang' LIMIT 1"
+    );
+    const maVaiTro = roleRows[0]?.ma_vaitro || 5;
+
     const [result] = await db.query(
-      `INSERT INTO NGUOIDUNG (ten_vaitro, ho_ten, email, mat_khau, dien_thoai, dia_chi, trang_thai)
-       VALUES ('KhachHang', ?, ?, ?, ?, '', 1)`,
-      [fullName, email, password, phone]
+      `INSERT INTO NGUOIDUNG (ma_vaitro, ho_ten, ten_dang_nhap, email, mat_khau, dien_thoai, dia_chi, trang_thai)
+       VALUES (?, ?, ?, ?, ?, ?, '', 1)`,
+      [maVaiTro, fullName, tenDangNhap, email, password, phone]
     );
 
     return res.status(201).json({
       user: {
         id: result.insertId,
-        username: email,
+        username: tenDangNhap,
+        email: email || '',
         fullName,
         phone,
-        role: 'user'
+        address: '',
+        role: 'user',
+        roleName: 'KhachHang'
       }
     });
   } catch (error) {
