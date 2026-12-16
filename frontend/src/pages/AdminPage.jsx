@@ -67,7 +67,7 @@ const formatDateTime = (dateStr) => {
 };
 
 function AdminPage({ user, onLogout }) {
-  const [activeMenu, setActiveMenu] = useState('sanpham');
+  const [activeMenu, setActiveMenu] = useState('nguoidung');
 
   // --- STATE SẢN PHẨM ---
   const [products, setProducts] = useState([]);
@@ -642,9 +642,9 @@ function AdminPage({ user, onLogout }) {
     const isActive = activeMenu === menuKey;
     return {
       width: '100%',
-      padding: '11px 14px',
+      padding: '11px 12px',
       borderRadius: '8px',
-      border: isActive ? '1px solid rgba(255,255,255,0.65)' : '1px solid rgba(255,255,255,0.32)',
+      border: isActive ? '1px solid rgba(255,255,255,0.65)' : '1px solid rgba(255,255,255,0.34)',
       backgroundColor: isActive ? '#8A6562' : 'rgba(255,255,255,0.06)',
       color: '#fff',
       fontSize: '14px',
@@ -659,8 +659,38 @@ function AdminPage({ user, onLogout }) {
     };
   };
 
+  const inputStyle = {
+    width: '100%',
+    padding: '9px 12px',
+    border: '1px solid #DFC9C5',
+    borderRadius: '9px',
+    backgroundColor: '#fff',
+    color: '#4B3635',
+    fontSize: '13.5px',
+    boxSizing: 'border-box'
+  };
+
+  const labelStyle = {
+    display: 'block',
+    marginBottom: '6px',
+    fontSize: '12.5px',
+    fontWeight: '600',
+    color: '#634846'
+  };
+
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#FBF3F1', fontFamily: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif', color: '#4B3635', display: 'flex', flexDirection: 'column' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: '#FBF3F1',
+        border: '3px solid #F3A6BD',
+        boxSizing: 'border-box',
+        fontFamily: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif',
+        color: '#4B3635',
+        display: 'flex',
+        flexDirection: 'column'
+      }}
+    >
       {/* HEADER TRÊN CÙNG */}
       <header style={{ backgroundColor: '#A9827E', color: '#fff', padding: '12px 24px', boxShadow: '0 2px 10px rgba(75, 54, 53, 0.14)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', zIndex: 20 }}>
         <div
@@ -706,11 +736,11 @@ function AdminPage({ user, onLogout }) {
       <div style={{ display: 'flex', flex: 1, alignItems: 'stretch' }}>
         <aside
           style={{
-            width: '215px',
+            width: '195px',
             flexShrink: 0,
             backgroundColor: '#A9827E',
             borderTop: '1px solid rgba(255,255,255,0.18)',
-            padding: '18px 14px',
+            padding: '18px 12px',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
@@ -765,9 +795,9 @@ function AdminPage({ user, onLogout }) {
         </aside>
 
         {/* NỘI DUNG BÊN PHẢI */}
-        <main style={{ flex: 1, minWidth: 0, padding: '24px 28px' }}>
-          <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
-            <header style={{ backgroundColor: '#FFFDFC', padding: '18px 24px', borderRadius: '14px', marginBottom: '22px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <main style={{ flex: 1, minWidth: 0, padding: '20px 24px 28px 24px' }}>
+          <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
+            <header style={{ backgroundColor: '#FFFDFC', padding: '18px 24px', borderRadius: '14px', marginBottom: '20px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h2 style={{ color: '#946C68', fontSize: '25px', fontFamily: 'Georgia, serif', margin: '0 0 6px 0' }}>
                   {getHeaderTitle()}
@@ -878,44 +908,33 @@ function AdminPage({ user, onLogout }) {
                     }}
                   >
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Tên sản phẩm *</label>
+                      <label style={labelStyle}>Tên sản phẩm *</label>
                       <input
                         type="text"
                         value={tenSp}
                         onChange={(e) => setTenSp(e.target.value)}
                         placeholder="VD: Váy Đuôi Cá Ánh Kim..."
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Mã sản phẩm (ma_sku)
-                      </label>
+                      <label style={labelStyle}>Mã sản phẩm (ma_sku)</label>
                       <input
                         type="text"
                         value={editingMaSp ? maSku : ''}
                         readOnly
                         placeholder="Tự động (tối đa 5 ký tự)"
-                        style={{
-                          width: '100%',
-                          padding: '10px 14px',
-                          border: '1px solid #DFC9C5',
-                          borderRadius: '10px',
-                          backgroundColor: '#F6ECEA',
-                          color: '#4B3635',
-                          fontSize: '14px',
-                          boxSizing: 'border-box'
-                        }}
+                        style={{ ...inputStyle, backgroundColor: '#F6ECEA' }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Danh mục *</label>
+                      <label style={labelStyle}>Danh mục *</label>
                       <select
                         value={tenDanhMuc}
                         onChange={(e) => setTenDanhMuc(e.target.value)}
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       >
                         {categoryList.map((dm) => (
                           <option key={dm} value={dm}>
@@ -926,34 +945,34 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Số lượng tồn *</label>
+                      <label style={labelStyle}>Số lượng tồn *</label>
                       <input
                         type="number"
                         min="0"
                         value={soLuongTon}
                         onChange={(e) => setSoLuongTon(e.target.value)}
                         placeholder="10"
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Giá bán (VND) * (≥ 100k)</label>
+                      <label style={labelStyle}>Giá bán (VND) * (≥ 100k)</label>
                       <input
                         type="number"
                         value={giaBan}
                         onChange={(e) => setGiaBan(e.target.value)}
                         placeholder="300000"
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Trạng thái</label>
+                      <label style={labelStyle}>Trạng thái</label>
                       <select
                         value={trangThai}
                         onChange={(e) => setTrangThai(Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       >
                         {STATUS_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -964,7 +983,7 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Hình ảnh</label>
+                      <label style={labelStyle}>Hình ảnh</label>
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -1037,13 +1056,13 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     <div style={{ gridColumn: 'span 2' }}>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Mô tả chi tiết</label>
+                      <label style={labelStyle}>Mô tả chi tiết</label>
                       <input
                         type="text"
                         value={moTaChiTiet}
                         onChange={(e) => setMoTaChiTiet(e.target.value)}
                         placeholder="Mô tả kiểu dáng, chất liệu cao cấp..."
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
                   </div>
@@ -1423,82 +1442,84 @@ function AdminPage({ user, onLogout }) {
               </div>
             )}
 
-            {/* TAB QUẢN LÝ NGƯỜI DÙNG */}
+            {/* TAB QUẢN LÝ NGƯỜI DÙNG — BỐ CỤC 2 CỘT SONG SONG (FORM TRÁI - DANH SÁCH PHẢI) */}
             {activeMenu === 'nguoidung' && (
-              <div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '20px',
+                  flexWrap: 'wrap'
+                }}
+              >
+                {/* CỘT TRÁI: FORM THÊM / CẬP NHẬT NGƯỜI DÙNG */}
                 <form
                   onSubmit={handleUserSubmit}
                   style={{
+                    flex: '0 0 360px',
+                    maxWidth: '100%',
                     backgroundColor: '#FFFDFC',
-                    padding: '24px 28px',
+                    padding: '22px 22px 24px 22px',
                     borderRadius: '14px',
-                    marginBottom: '24px',
                     border: '1px solid #E6D5D2',
-                    boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)'
+                    boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <h3 style={{ marginBottom: '20px', color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                  <h3 style={{ margin: '0 0 18px 0', color: '#8A6562', fontSize: '17px', fontWeight: '700' }}>
                     {editingUserId ? `Cập nhật người dùng #${editingUserOrder}` : 'Thêm người dùng mới'}
                   </h3>
 
                   <div
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 1fr)',
-                      gap: '18px 24px',
-                      marginBottom: '22px'
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: '14px 12px',
+                      marginBottom: '18px'
                     }}
                   >
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Họ và tên *
-                      </label>
+                    <div style={{ gridColumn: 'span 2' }}>
+                      <label style={labelStyle}>Họ và tên *</label>
                       <input
                         type="text"
                         value={hoTen}
                         onChange={(e) => setHoTen(e.target.value)}
                         placeholder="VD: Nguyễn Thị Gia Hân"
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Tên đăng nhập *
-                      </label>
+                      <label style={labelStyle}>Tên đăng nhập *</label>
                       <input
                         type="text"
                         value={tenDangNhapUser}
                         onChange={(e) => setTenDangNhapUser(e.target.value)}
                         placeholder="VD: giahan2026"
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Email
-                      </label>
+                      <label style={labelStyle}>Email</label>
                       <input
                         type="email"
                         value={emailUser}
                         onChange={(e) => setEmailUser(e.target.value)}
-                        placeholder="VD: giahan@arentfashion.vn"
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        placeholder="giahan@arent.vn"
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Mật khẩu *
-                      </label>
+                      <label style={labelStyle}>Mật khẩu *</label>
                       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                         <input
                           type={showPassword ? 'text' : 'password'}
                           value={matKhauUser}
                           onChange={(e) => setMatKhauUser(e.target.value)}
-                          placeholder="Nhập mật khẩu"
-                          style={{ width: '100%', padding: '10px 56px 10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                          placeholder="••••••"
+                          style={{ ...inputStyle, paddingRight: '46px' }}
                         />
                         <button
                           type="button"
@@ -1520,9 +1541,7 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Số điện thoại * (10 số, bắt đầu bằng 0)
-                      </label>
+                      <label style={labelStyle}>Số điện thoại *</label>
                       <input
                         type="tel"
                         value={dienThoaiUser}
@@ -1530,18 +1549,16 @@ function AdminPage({ user, onLogout }) {
                         placeholder="0901234567"
                         maxLength={10}
                         inputMode="numeric"
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Vai trò *
-                      </label>
+                      <label style={labelStyle}>Vai trò *</label>
                       <select
                         value={maVaiTroUser}
                         onChange={(e) => setMaVaiTroUser(Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       >
                         {ROLE_OPTIONS.map((role) => (
                           <option key={role.value} value={role.value}>
@@ -1552,13 +1569,11 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Trạng thái tài khoản
-                      </label>
+                      <label style={labelStyle}>Trạng thái</label>
                       <select
                         value={trangThaiUser}
                         onChange={(e) => setTrangThaiUser(Number(e.target.value))}
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       >
                         {USER_STATUS_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -1569,42 +1584,59 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     <div style={{ gridColumn: 'span 2' }}>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                        Địa chỉ
-                      </label>
+                      <label style={labelStyle}>Địa chỉ</label>
                       <input
                         type="text"
                         value={diaChiUser}
                         onChange={(e) => setDiaChiUser(e.target.value)}
                         placeholder="Số nhà, đường, phường/xã, quận/huyện, TP..."
-                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        style={inputStyle}
                       />
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                     {editingUserId && (
-                      <button type="button" onClick={resetUserForm} style={{ padding: '10px 22px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                      <button
+                        type="button"
+                        onClick={resetUserForm}
+                        style={{ padding: '9px 16px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}
+                      >
                         Hủy
                       </button>
                     )}
-                    <button type="submit" style={{ padding: '10px 24px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                    <button
+                      type="submit"
+                      style={{ padding: '9px 20px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}
+                    >
                       {editingUserId ? 'Lưu thay đổi' : 'Thêm người dùng'}
                     </button>
                   </div>
                 </form>
 
-                <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-                    <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                {/* CỘT PHẢI: DANH SÁCH NGƯỜI DÙNG */}
+                <div
+                  style={{
+                    flex: '1 1 560px',
+                    minWidth: 0,
+                    backgroundColor: '#FFFDFC',
+                    padding: '22px',
+                    borderRadius: '14px',
+                    border: '1px solid #E6D5D2',
+                    boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+                    <h3 style={{ margin: 0, color: '#8A6562', fontSize: '17px', fontWeight: '700' }}>
                       Danh sách người dùng ({filteredUsers.length})
                     </h3>
 
-                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <select
                         value={selectedRoleFilter}
                         onChange={(e) => setSelectedRoleFilter(e.target.value)}
-                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
+                        style={{ padding: '7px 10px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
                       >
                         <option value="Tất cả">Tất cả vai trò</option>
                         {ROLE_OPTIONS.map((r) => (
@@ -1619,7 +1651,7 @@ function AdminPage({ user, onLogout }) {
                         value={userSearchTerm}
                         onChange={(e) => setUserSearchTerm(e.target.value)}
                         placeholder="Tìm họ tên, username, email, SĐT..."
-                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', minWidth: '230px' }}
+                        style={{ padding: '7px 10px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', width: '205px' }}
                       />
                     </div>
                   </div>
@@ -1631,14 +1663,14 @@ function AdminPage({ user, onLogout }) {
                       <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
                         <thead>
                           <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>STT</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Họ và tên</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên đăng nhập / Email</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Số điện thoại</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Vai trò</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Địa chỉ</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>STT</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Họ và tên</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Tên đăng nhập / Email</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Số điện thoại</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Vai trò</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Địa chỉ</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Trạng thái</th>
+                            <th style={{ padding: '12px 12px', fontSize: '12.5px', fontWeight: '600' }}>Hành động</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1651,47 +1683,47 @@ function AdminPage({ user, onLogout }) {
                           ) : (
                             filteredUsers.map((u) => (
                               <tr key={u.ma_nd} style={{ borderBottom: '1px solid #F5ECEA' }}>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '13.5px', fontWeight: '600', color: '#4B3635' }}>
                                   {u.displayOrder}
                                 </td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '13.5px', color: '#4B3635' }}>
                                   <strong style={{ color: '#3B2827' }}>{u.ho_ten}</strong>
                                 </td>
-                                <td style={{ padding: '14px 16px', fontSize: '13px', color: '#4B3635' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '13px', color: '#4B3635' }}>
                                   <div style={{ fontWeight: '600' }}>{u.ten_dang_nhap}</div>
-                                  {u.email && <div style={{ fontSize: '12px', color: '#735754' }}>{u.email}</div>}
+                                  {u.email && <div style={{ fontSize: '11.5px', color: '#735754' }}>{u.email}</div>}
                                 </td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '13.5px', color: '#4B3635', whiteSpace: 'nowrap' }}>
                                   {u.dien_thoai}
                                 </td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '13px' }}>
                                   {renderRoleBadge(u)}
                                 </td>
-                                <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', maxWidth: '220px' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '12.5px', color: '#634846', maxWidth: '170px' }}>
                                   {u.dia_chi || <span style={{ color: '#9C8380', fontStyle: 'italic' }}>Chưa cập nhật</span>}
                                 </td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px' }}>
+                                <td style={{ padding: '12px 12px', fontSize: '13px' }}>
                                   {Number(u.trang_thai) === 1 ? (
-                                    <span style={{ color: '#2F855A', backgroundColor: '#E6FFFA', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                                    <span style={{ color: '#2F855A', backgroundColor: '#E6FFFA', padding: '4px 9px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                                       Hoạt động
                                     </span>
                                   ) : (
-                                    <span style={{ color: '#C53030', backgroundColor: '#FFF5F5', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                                    <span style={{ color: '#C53030', backgroundColor: '#FFF5F5', padding: '4px 9px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                                       Đã khóa
                                     </span>
                                   )}
                                 </td>
-                                <td style={{ padding: '14px 16px' }}>
-                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                <td style={{ padding: '12px 12px' }}>
+                                  <div style={{ display: 'flex', gap: '6px', whiteSpace: 'nowrap' }}>
                                     <button
                                       onClick={() => handleEditUser(u)}
-                                      style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
+                                      style={{ padding: '5px 10px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' }}
                                     >
                                       Sửa
                                     </button>
                                     <button
                                       onClick={() => handleDeleteUser(u)}
-                                      style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
+                                      style={{ padding: '5px 10px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' }}
                                     >
                                       Xóa
                                     </button>
@@ -1747,52 +1779,44 @@ function AdminPage({ user, onLogout }) {
 
             <form onSubmit={handleSaveOrderEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                  Họ tên người nhận *
-                </label>
+                <label style={labelStyle}>Họ tên người nhận *</label>
                 <input
                   type="text"
                   value={editOrderName}
                   onChange={(e) => setEditOrderName(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
+                  style={inputStyle}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                  Số điện thoại nhận hàng * (10 số, bắt đầu bằng 0)
-                </label>
+                <label style={labelStyle}>Số điện thoại nhận hàng * (10 số, bắt đầu bằng 0)</label>
                 <input
                   type="tel"
                   value={editOrderPhone}
                   onChange={(e) => setEditOrderPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   maxLength={10}
                   inputMode="numeric"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
+                  style={inputStyle}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                  Địa chỉ giao hàng *
-                </label>
+                <label style={labelStyle}>Địa chỉ giao hàng *</label>
                 <input
                   type="text"
                   value={editOrderAddress}
                   onChange={(e) => setEditOrderAddress(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
+                  style={inputStyle}
                 />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Phương thức thanh toán
-                  </label>
+                  <label style={labelStyle}>Phương thức thanh toán</label>
                   <select
                     value={editOrderPayment}
                     onChange={(e) => setEditOrderPayment(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', backgroundColor: '#fff', boxSizing: 'border-box' }}
+                    style={inputStyle}
                   >
                     {PAYMENT_METHODS.map((m) => (
                       <option key={m} value={m}>
@@ -1803,29 +1827,25 @@ function AdminPage({ user, onLogout }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Phí vận chuyển (VND)
-                  </label>
+                  <label style={labelStyle}>Phí vận chuyển (VND)</label>
                   <input
                     type="number"
                     min="0"
                     value={editOrderShipFee}
                     onChange={(e) => setEditOrderShipFee(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
+                    style={inputStyle}
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                  Ghi chú đơn hàng
-                </label>
+                <label style={labelStyle}>Ghi chú đơn hàng</label>
                 <input
                   type="text"
                   value={editOrderNote}
                   onChange={(e) => setEditOrderNote(e.target.value)}
                   placeholder="Ghi chú giao hàng (nếu có)..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
+                  style={inputStyle}
                 />
               </div>
 
