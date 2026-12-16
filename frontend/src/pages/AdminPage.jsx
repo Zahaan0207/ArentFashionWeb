@@ -638,61 +638,105 @@ function AdminPage({ user, onLogout }) {
     return 'Quản lý danh mục Sản Phẩm (SANPHAM)';
   };
 
+  const sidebarBtnStyle = (menuKey) => {
+    const isActive = activeMenu === menuKey;
+    return {
+      width: '100%',
+      padding: '11px 14px',
+      borderRadius: '8px',
+      border: isActive ? '1px solid rgba(255,255,255,0.65)' : '1px solid rgba(255,255,255,0.32)',
+      backgroundColor: isActive ? '#8A6562' : 'rgba(255,255,255,0.06)',
+      color: '#fff',
+      fontSize: '14px',
+      fontWeight: '600',
+      cursor: 'pointer',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '8px',
+      boxShadow: isActive ? '0 2px 6px rgba(59, 40, 39, 0.2)' : 'none',
+      transition: 'all 0.15s ease'
+    };
+  };
+
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#FBF3F1', fontFamily: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif', color: '#4B3635' }}>
-      <header style={{ backgroundColor: '#A9827E', color: '#fff', padding: '14px 28px', boxShadow: '0 2px 10px rgba(75, 54, 53, 0.14)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '20px', fontWeight: 'bold', letterSpacing: '0.8px', cursor: 'pointer' }} onClick={() => setActiveMenu('dashboard')}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#FBF3F1', fontFamily: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif', color: '#4B3635', display: 'flex', flexDirection: 'column' }}>
+      {/* HEADER TRÊN CÙNG */}
+      <header style={{ backgroundColor: '#A9827E', color: '#fff', padding: '12px 24px', boxShadow: '0 2px 10px rgba(75, 54, 53, 0.14)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', zIndex: 20 }}>
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '20px', fontWeight: 'bold', letterSpacing: '0.8px', cursor: 'pointer' }}
+          onClick={() => setActiveMenu('dashboard')}
+        >
           <img
             src={logoImg}
             alt="Arent Fashion Logo"
-            style={{ height: '28px', width: 'auto', objectFit: 'contain' }}
+            style={{ height: '30px', width: 'auto', objectFit: 'contain' }}
           />
           <span>Arent Fashion</span>
         </div>
 
-        <nav style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
+          {user?.username && (
+            <span style={{ fontSize: '14px', opacity: 0.95 }}>
+              Admin: <strong>{user.username}</strong>
+            </span>
+          )}
+
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              style={{
+                backgroundColor: '#73504D',
+                color: '#fff',
+                border: '1px solid rgba(255,255,255,0.35)',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontWeight: '600',
+                fontSize: '13px',
+                cursor: 'pointer'
+              }}
+            >
+              Đăng xuất
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* KHUNG CHÍNH: SIDEBAR DỌC BÊN TRÁI + NỘI DUNG BÊN PHẢI */}
+      <div style={{ display: 'flex', flex: 1, alignItems: 'stretch' }}>
+        <aside
+          style={{
+            width: '215px',
+            flexShrink: 0,
+            backgroundColor: '#A9827E',
+            borderTop: '1px solid rgba(255,255,255,0.18)',
+            padding: '18px 14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            boxShadow: '2px 0 10px rgba(75, 54, 53, 0.08)'
+          }}
+        >
           <button
+            type="button"
             onClick={() => setActiveMenu('dashboard')}
-            style={{
-              backgroundColor: activeMenu === 'dashboard' ? '#8A6562' : 'transparent',
-              color: '#fff',
-              border: activeMenu === 'dashboard' ? 'none' : '1px solid rgba(255,255,255,0.45)',
-              padding: '8px 14px',
-              borderRadius: '6px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}
+            style={sidebarBtnStyle('dashboard')}
           >
-            Tổng quan
+            <span>Tổng quan</span>
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveMenu('sanpham')}
-            style={{
-              backgroundColor: activeMenu === 'sanpham' ? '#8A6562' : 'transparent',
-              color: '#fff',
-              border: activeMenu === 'sanpham' ? 'none' : '1px solid rgba(255,255,255,0.45)',
-              padding: '8px 16px',
-              borderRadius: '6px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}
+            style={sidebarBtnStyle('sanpham')}
           >
-            Quản lý Sản Phẩm
+            <span>Quản lý Sản Phẩm</span>
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveMenu('donhang')}
-            style={{
-              backgroundColor: activeMenu === 'donhang' ? '#8A6562' : 'transparent',
-              color: '#fff',
-              border: activeMenu === 'donhang' ? 'none' : '1px solid rgba(255,255,255,0.45)',
-              padding: '8px 16px',
-              borderRadius: '6px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
+            style={sidebarBtnStyle('donhang')}
           >
             <span>Quản lý Đơn Hàng</span>
             {pendingOrderCount > 0 && (
@@ -710,988 +754,962 @@ function AdminPage({ user, onLogout }) {
               </span>
             )}
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveMenu('nguoidung')}
-            style={{
-              backgroundColor: activeMenu === 'nguoidung' ? '#8A6562' : 'transparent',
-              color: '#fff',
-              border: activeMenu === 'nguoidung' ? 'none' : '1px solid rgba(255,255,255,0.45)',
-              padding: '8px 16px',
-              borderRadius: '6px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}
+            style={sidebarBtnStyle('nguoidung')}
           >
-            Quản lý Người Dùng
+            <span>Quản lý Người Dùng</span>
           </button>
+        </aside>
 
-          {user?.username && (
-            <span style={{ fontSize: '13px', opacity: 0.95 }}>
-              Admin: <strong>{user.username}</strong>
-            </span>
-          )}
-
-          {onLogout && (
-            <button
-              onClick={onLogout}
-              style={{
-                backgroundColor: '#73504D',
-                color: '#fff',
-                border: '1px solid rgba(255,255,255,0.35)',
-                padding: '8px 14px',
-                borderRadius: '6px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Đăng xuất
-            </button>
-          )}
-        </nav>
-      </header>
-
-      <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-        <header style={{ backgroundColor: '#FFFDFC', padding: '20px 24px', borderRadius: '14px', marginBottom: '24px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h2 style={{ color: '#946C68', fontSize: '26px', fontFamily: 'Georgia, serif', margin: '0 0 6px 0' }}>
-              {getHeaderTitle()}
-            </h2>
-            <p style={{ color: '#735754', margin: 0, fontSize: '14px' }}>
-              Hệ thống quản trị sản phẩm, đơn hàng và tài khoản người dùng Arent Fashion.
-            </p>
-          </div>
-          {activeMenu !== 'dashboard' && (
-            <button
-              onClick={() => setActiveMenu('dashboard')}
-              style={{ padding: '8px 16px', backgroundColor: '#FFFDFC', color: '#8A6562', border: '1px solid #D9C3BF', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}
-            >
-              ← Trở về trang trước
-            </button>
-          )}
-        </header>
-
-        {/* TAB TỔNG QUAN */}
-        {activeMenu === 'dashboard' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div style={{ backgroundColor: '#FFFDFC', padding: '24px 28px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-              <h3 style={{ margin: '0 0 8px 0', color: '#8A6562', fontSize: '20px' }}>
-                Chào mừng đến với Arent Fashion Admin
-              </h3>
-              <p style={{ color: '#735754', margin: '0 0 18px 0', lineHeight: '1.6', fontSize: '14px' }}>
-                Quản lý danh sách sản phẩm, duyệt đơn đặt hàng và tài khoản người dùng của cửa hàng.
-              </p>
-              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                <button
-                  onClick={() => setActiveMenu('sanpham')}
-                  style={{ padding: '10px 20px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
-                >
-                  Mở Quản lý Sản Phẩm
-                </button>
-                <button
-                  onClick={() => setActiveMenu('donhang')}
-                  style={{ padding: '10px 20px', backgroundColor: '#946C68', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
-                >
-                  Mở Quản lý Đơn Hàng
-                </button>
-                <button
-                  onClick={() => setActiveMenu('nguoidung')}
-                  style={{ padding: '10px 20px', backgroundColor: '#8A6562', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
-                >
-                  Mở Quản lý Người Dùng
-                </button>
+        {/* NỘI DUNG BÊN PHẢI */}
+        <main style={{ flex: 1, minWidth: 0, padding: '24px 28px' }}>
+          <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
+            <header style={{ backgroundColor: '#FFFDFC', padding: '18px 24px', borderRadius: '14px', marginBottom: '22px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <h2 style={{ color: '#946C68', fontSize: '25px', fontFamily: 'Georgia, serif', margin: '0 0 6px 0' }}>
+                  {getHeaderTitle()}
+                </h2>
+                <p style={{ color: '#735754', margin: 0, fontSize: '14px' }}>
+                  Hệ thống quản trị sản phẩm, đơn hàng và tài khoản người dùng Arent Fashion.
+                </p>
               </div>
-            </div>
+              {activeMenu !== 'dashboard' && (
+                <button
+                  onClick={() => setActiveMenu('dashboard')}
+                  style={{ padding: '8px 16px', backgroundColor: '#FFFDFC', color: '#8A6562', border: '1px solid #D9C3BF', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}
+                >
+                  ← Trở về trang trước
+                </button>
+              )}
+            </header>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
-              <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-                <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Sản phẩm đang bán</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#2F855A' }}>
-                  {activeCount} / {totalModels}
+            {/* TAB TỔNG QUAN */}
+            {activeMenu === 'dashboard' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <div style={{ backgroundColor: '#FFFDFC', padding: '24px 28px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                  <h3 style={{ margin: '0 0 8px 0', color: '#8A6562', fontSize: '20px' }}>
+                    Chào mừng đến với Arent Fashion Admin
+                  </h3>
+                  <p style={{ color: '#735754', margin: '0 0 18px 0', lineHeight: '1.6', fontSize: '14px' }}>
+                    Quản lý danh sách sản phẩm, duyệt đơn đặt hàng và tài khoản người dùng của cửa hàng.
+                  </p>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => setActiveMenu('sanpham')}
+                      style={{ padding: '10px 20px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
+                    >
+                      Mở Quản lý Sản Phẩm
+                    </button>
+                    <button
+                      onClick={() => setActiveMenu('donhang')}
+                      style={{ padding: '10px 20px', backgroundColor: '#946C68', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
+                    >
+                      Mở Quản lý Đơn Hàng
+                    </button>
+                    <button
+                      onClick={() => setActiveMenu('nguoidung')}
+                      style={{ padding: '10px 20px', backgroundColor: '#8A6562', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}
+                    >
+                      Mở Quản lý Người Dùng
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+                  <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                    <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Sản phẩm đang bán</div>
+                    <div style={{ fontSize: '24px', fontWeight: '700', color: '#2F855A' }}>
+                      {activeCount} / {totalModels}
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                    <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Tổng đơn hàng</div>
+                    <div style={{ fontSize: '24px', fontWeight: '700', color: '#4B3635' }}>
+                      {orders.length}{' '}
+                      {pendingOrderCount > 0 && (
+                        <span style={{ fontSize: '13px', color: '#B7791F' }}>({pendingOrderCount} chờ duyệt)</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                    <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Doanh thu tạm tính</div>
+                    <div style={{ fontSize: '22px', fontWeight: '700', color: '#DB5898' }}>
+                      {totalRevenue.toLocaleString('vi-VN')} đ
+                    </div>
+                  </div>
+
+                  <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                    <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Tổng người dùng</div>
+                    <div style={{ fontSize: '24px', fontWeight: '700', color: '#2B6CB0' }}>{users.length}</div>
+                  </div>
                 </div>
               </div>
+            )}
 
-              <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-                <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Tổng đơn hàng</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#4B3635' }}>
-                  {orders.length}{' '}
-                  {pendingOrderCount > 0 && (
-                    <span style={{ fontSize: '13px', color: '#B7791F' }}>({pendingOrderCount} chờ duyệt)</span>
+            {/* TAB QUẢN LÝ SẢN PHẨM */}
+            {activeMenu === 'sanpham' && (
+              <div>
+                <form
+                  onSubmit={handleSubmit}
+                  style={{
+                    backgroundColor: '#FFFDFC',
+                    padding: '24px 28px',
+                    borderRadius: '14px',
+                    marginBottom: '24px',
+                    border: '1px solid #E6D5D2',
+                    boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)'
+                  }}
+                >
+                  <h3 style={{ marginBottom: '20px', color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                    {editingMaSp ? `Cập nhật sản phẩm STT #${editingDisplayStt}` : 'Thêm sản phẩm mới'}
+                  </h3>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: '18px 24px',
+                      marginBottom: '22px'
+                    }}
+                  >
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Tên sản phẩm *</label>
+                      <input
+                        type="text"
+                        value={tenSp}
+                        onChange={(e) => setTenSp(e.target.value)}
+                        placeholder="VD: Váy Đuôi Cá Ánh Kim..."
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Mã sản phẩm (ma_sku)
+                      </label>
+                      <input
+                        type="text"
+                        value={editingMaSp ? maSku : ''}
+                        readOnly
+                        placeholder="Tự động (tối đa 5 ký tự)"
+                        style={{
+                          width: '100%',
+                          padding: '10px 14px',
+                          border: '1px solid #DFC9C5',
+                          borderRadius: '10px',
+                          backgroundColor: '#F6ECEA',
+                          color: '#4B3635',
+                          fontSize: '14px',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Danh mục *</label>
+                      <select
+                        value={tenDanhMuc}
+                        onChange={(e) => setTenDanhMuc(e.target.value)}
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      >
+                        {categoryList.map((dm) => (
+                          <option key={dm} value={dm}>
+                            {dm}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Số lượng tồn *</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={soLuongTon}
+                        onChange={(e) => setSoLuongTon(e.target.value)}
+                        placeholder="10"
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Giá bán (VND) * (≥ 100k)</label>
+                      <input
+                        type="number"
+                        value={giaBan}
+                        onChange={(e) => setGiaBan(e.target.value)}
+                        placeholder="300000"
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Trạng thái</label>
+                      <select
+                        value={trangThai}
+                        onChange={(e) => setTrangThai(Number(e.target.value))}
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Hình ảnh</label>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileChange}
+                        style={{ display: 'none' }}
+                      />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          style={{
+                            padding: '9px 14px',
+                            backgroundColor: '#946C68',
+                            color: '#fff',
+                            border: 'none',
+                            borderRadius: '10px',
+                            fontSize: '13px',
+                            fontWeight: '600',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          + Thêm ảnh
+                        </button>
+
+                        {hinhAnh && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHinhAnh('');
+                              if (fileInputRef.current) fileInputRef.current.value = '';
+                            }}
+                            style={{
+                              padding: '8px 12px',
+                              backgroundColor: '#FFF5F5',
+                              color: '#C53030',
+                              border: '1px solid #FEB2B2',
+                              borderRadius: '10px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Xóa ảnh
+                          </button>
+                        )}
+                      </div>
+
+                      {hinhAnh && (
+                        <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <img
+                            src={hinhAnh}
+                            alt="Xem trước sản phẩm"
+                            onClick={() => setPreviewImage({ src: hinhAnh, name: tenSp || 'Xem trước sản phẩm' })}
+                            title="Bấm để phóng to"
+                            style={{
+                              width: '54px',
+                              height: '68px',
+                              objectFit: 'cover',
+                              borderRadius: '8px',
+                              border: '1px solid #DFC9C5',
+                              cursor: 'zoom-in'
+                            }}
+                          />
+                          <span style={{ fontSize: '12px', color: '#735754' }}>
+                            {hinhAnh.startsWith('data:image/') ? 'Đã chọn ảnh từ máy' : 'Đã có liên kết ảnh'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ gridColumn: 'span 2' }}>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Mô tả chi tiết</label>
+                      <input
+                        type="text"
+                        value={moTaChiTiet}
+                        onChange={(e) => setMoTaChiTiet(e.target.value)}
+                        placeholder="Mô tả kiểu dáng, chất liệu cao cấp..."
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    {editingMaSp && (
+                      <button type="button" onClick={resetForm} style={{ padding: '10px 22px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                        Hủy
+                      </button>
+                    )}
+                    <button type="submit" style={{ padding: '10px 24px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                      {editingMaSp ? 'Lưu thay đổi' : 'Thêm mới'}
+                    </button>
+                  </div>
+                </form>
+
+                <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                    <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                      Danh sách sản phẩm ({filteredProducts.length})
+                    </h3>
+
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                      <select
+                        value={selectedCategory}
+                        onChange={(e) => setSelectedCategory(e.target.value)}
+                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
+                      >
+                        <option value="Tất cả">Tất cả danh mục</option>
+                        {categoryList.map((dm) => (
+                          <option key={dm} value={dm}>
+                            {dm}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Tìm tên SP, mã SP, danh mục..."
+                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
+                      />
+                    </div>
+                  </div>
+
+                  {loading ? (
+                    <p style={{ color: '#735754' }}>Đang tải dữ liệu...</p>
+                  ) : (
+                    <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #E6D5D2' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>STT</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Mã SP</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên sản phẩm</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hình ảnh</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Danh mục</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Giá bán</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredProducts.length === 0 ? (
+                            <tr><td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>Không có sản phẩm nào.</td></tr>
+                          ) : (
+                            filteredProducts.map((item) => (
+                              <tr key={item.ma_sp} style={{ borderBottom: '1px solid #F5ECEA' }}>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635', fontWeight: '600' }}>
+                                  {item.displayStt}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>{item.ma_sku}</td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                  <strong style={{ color: '#3B2827' }}>{item.ten_sp}</strong>
+                                </td>
+                                <td style={{ padding: '10px 16px' }}>
+                                  {item.hinh_anh ? (
+                                    <img
+                                      src={item.hinh_anh}
+                                      alt={item.ten_sp}
+                                      onClick={() => setPreviewImage({ src: item.hinh_anh, name: item.ten_sp })}
+                                      title="Bấm để xem ảnh rõ hơn"
+                                      style={{
+                                        width: '44px',
+                                        height: '56px',
+                                        objectFit: 'cover',
+                                        borderRadius: '6px',
+                                        border: '1px solid #DFC9C5',
+                                        cursor: 'zoom-in',
+                                        display: 'block'
+                                      }}
+                                    />
+                                  ) : (
+                                    <span style={{ fontSize: '12px', color: '#9C8380', fontStyle: 'italic' }}>
+                                      Chưa có ảnh
+                                    </span>
+                                  )}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{item.ten_danh_muc || '-'}</td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                  {renderProductStatusBadge(item)}
+                                </td>
+                                <td style={{ padding: '14px 16px' }}>
+                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button onClick={() => handleEdit(item)} style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Sửa</button>
+                                    <button onClick={() => handleDelete(item.ma_sp)} style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Xóa</button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
               </div>
+            )}
 
-              <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-                <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Doanh thu tạm tính</div>
-                <div style={{ fontSize: '22px', fontWeight: '700', color: '#DB5898' }}>
-                  {totalRevenue.toLocaleString('vi-VN')} đ
-                </div>
-              </div>
-
-              <div style={{ backgroundColor: '#FFFDFC', padding: '20px', borderRadius: '12px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-                <div style={{ fontSize: '13px', color: '#946C68', marginBottom: '6px' }}>Tổng người dùng</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#2B6CB0' }}>{users.length}</div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB QUẢN LÝ SẢN PHẨM */}
-        {activeMenu === 'sanpham' && (
-          <div>
-            <form
-              onSubmit={handleSubmit}
-              style={{
-                backgroundColor: '#FFFDFC',
-                padding: '24px 28px',
-                borderRadius: '14px',
-                marginBottom: '24px',
-                border: '1px solid #E6D5D2',
-                boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)'
-              }}
-            >
-              <h3 style={{ marginBottom: '20px', color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
-                {editingMaSp ? `Cập nhật sản phẩm STT #${editingDisplayStt}` : 'Thêm sản phẩm mới'}
-              </h3>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
-                  gap: '18px 24px',
-                  marginBottom: '22px'
-                }}
-              >
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Tên sản phẩm *</label>
-                  <input
-                    type="text"
-                    value={tenSp}
-                    onChange={(e) => setTenSp(e.target.value)}
-                    placeholder="VD: Váy Đuôi Cá Ánh Kim..."
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
+            {/* TAB QUẢN LÝ ĐƠN HÀNG */}
+            {activeMenu === 'donhang' && (
+              <div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px', marginBottom: '20px' }}>
+                  {ORDER_STATUS_OPTIONS.map((st) => {
+                    const count = orders.filter((o) => o.trang_thai_dh === st.value).length;
+                    const isSelected = selectedOrderStatus === st.value;
+                    return (
+                      <div
+                        key={st.value}
+                        onClick={() => setSelectedOrderStatus(isSelected ? 'Tất cả' : st.value)}
+                        style={{
+                          backgroundColor: isSelected ? st.bg : '#FFFDFC',
+                          padding: '14px 16px',
+                          borderRadius: '12px',
+                          border: isSelected ? `2px solid ${st.color}` : '1px solid #E6D5D2',
+                          boxShadow: '0 4px 10px rgba(169, 130, 126, 0.07)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div style={{ fontSize: '12px', fontWeight: '700', color: st.color, marginBottom: '4px' }}>
+                          {st.label}
+                        </div>
+                        <div style={{ fontSize: '22px', fontWeight: '700', color: '#4B3635' }}>{count}</div>
+                      </div>
+                    );
+                  })}
                 </div>
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Mã sản phẩm (ma_sku)
-                  </label>
-                  <input
-                    type="text"
-                    value={editingMaSp ? maSku : ''}
-                    readOnly
-                    placeholder="Tự động (tối đa 5 ký tự)"
-                    style={{
-                      width: '100%',
-                      padding: '10px 14px',
-                      border: '1px solid #DFC9C5',
-                      borderRadius: '10px',
-                      backgroundColor: '#F6ECEA',
-                      color: '#4B3635',
-                      fontSize: '14px',
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </div>
+                <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                        Danh sách đơn hàng ({filteredOrders.length})
+                      </h3>
+                      <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#735754' }}>
+                        Lưu ý: Đơn ở trạng thái <strong>Chờ xác nhận</strong> được phép Sửa / Xóa. Đơn đã xác nhận hoặc đang giao sẽ bị khóa chỉnh sửa.
+                      </p>
+                    </div>
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Danh mục *</label>
-                  <select
-                    value={tenDanhMuc}
-                    onChange={(e) => setTenDanhMuc(e.target.value)}
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  >
-                    {categoryList.map((dm) => (
-                      <option key={dm} value={dm}>
-                        {dm}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                      <select
+                        value={selectedOrderStatus}
+                        onChange={(e) => setSelectedOrderStatus(e.target.value)}
+                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
+                      >
+                        <option value="Tất cả">Tất cả trạng thái</option>
+                        {ORDER_STATUS_OPTIONS.map((st) => (
+                          <option key={st.value} value={st.value}>
+                            {st.label}
+                          </option>
+                        ))}
+                      </select>
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Số lượng tồn *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={soLuongTon}
-                    onChange={(e) => setSoLuongTon(e.target.value)}
-                    placeholder="10"
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
+                      <input
+                        type="text"
+                        value={orderSearchTerm}
+                        onChange={(e) => setOrderSearchTerm(e.target.value)}
+                        placeholder="Tìm mã đơn, người nhận, SĐT, địa chỉ..."
+                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', minWidth: '230px' }}
+                      />
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Giá bán (VND) * (≥ 100k)</label>
-                  <input
-                    type="number"
-                    value={giaBan}
-                    onChange={(e) => setGiaBan(e.target.value)}
-                    placeholder="300000"
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Trạng thái</label>
-                  <select
-                    value={trangThai}
-                    onChange={(e) => setTrangThai(Number(e.target.value))}
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Hình ảnh</label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    style={{ display: 'none' }}
-                  />
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      style={{
-                        padding: '9px 14px',
-                        backgroundColor: '#946C68',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '10px',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      + Thêm ảnh
-                    </button>
-
-                    {hinhAnh && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setHinhAnh('');
-                          if (fileInputRef.current) fileInputRef.current.value = '';
-                        }}
+                        onClick={fetchOrders}
                         style={{
-                          padding: '8px 12px',
-                          backgroundColor: '#FFF5F5',
-                          color: '#C53030',
-                          border: '1px solid #FEB2B2',
-                          borderRadius: '10px',
-                          fontSize: '12px',
+                          padding: '8px 14px',
+                          backgroundColor: '#A9827E',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          fontSize: '13px',
                           fontWeight: '600',
                           cursor: 'pointer'
                         }}
                       >
-                        Xóa ảnh
+                        Làm mới
                       </button>
-                    )}
+                    </div>
                   </div>
 
-                  {hinhAnh && (
-                    <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <img
-                        src={hinhAnh}
-                        alt="Xem trước sản phẩm"
-                        onClick={() => setPreviewImage({ src: hinhAnh, name: tenSp || 'Xem trước sản phẩm' })}
-                        title="Bấm để phóng to"
-                        style={{
-                          width: '54px',
-                          height: '68px',
-                          objectFit: 'cover',
-                          borderRadius: '8px',
-                          border: '1px solid #DFC9C5',
-                          cursor: 'zoom-in'
-                        }}
-                      />
-                      <span style={{ fontSize: '12px', color: '#735754' }}>
-                        {hinhAnh.startsWith('data:image/') ? 'Đã chọn ảnh từ máy' : 'Đã có liên kết ảnh'}
-                      </span>
+                  {loadingOrders ? (
+                    <p style={{ color: '#735754' }}>Đang tải danh sách đơn hàng...</p>
+                  ) : (
+                    <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #E6D5D2' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Mã ĐH</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Ngày đặt</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Người nhận</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Địa chỉ giao</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Sản phẩm</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tổng tiền</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredOrders.length === 0 ? (
+                            <tr>
+                              <td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>
+                                Chưa có đơn hàng nào phù hợp.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredOrders.map((o) => {
+                              const statusStyle = getOrderStatusStyle(o.trang_thai_dh);
+                              const isPending = o.trang_thai_dh === 'ChoXacNhan';
+                              const totalItemsQty = (o.chi_tiet || []).reduce(
+                                (sum, line) => sum + Number(line.so_luong || 0),
+                                0
+                              );
+
+                              return (
+                                <tr key={o.ma_dh} style={{ borderBottom: '1px solid #F5ECEA' }}>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '700', color: '#4B3635' }}>
+                                    #{o.ma_dh}
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', whiteSpace: 'nowrap' }}>
+                                    {formatDateTime(o.ngay_dat)}
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                    <div style={{ fontWeight: '700', color: '#3B2827' }}>{o.nguoi_nhan}</div>
+                                    <div style={{ fontSize: '12px', color: '#735754' }}>{o.sdt_nhan}</div>
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', maxWidth: '190px' }}>
+                                    {o.dia_chi_giao}
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '13px', color: '#4B3635' }}>
+                                    {(o.chi_tiet || []).length === 0 ? (
+                                      <span style={{ color: '#9C8380', fontStyle: 'italic' }}>Không có chi tiết</span>
+                                    ) : (
+                                      <div>
+                                        <div style={{ fontWeight: '600' }}>
+                                          {o.chi_tiet[0].ten_sp} × {o.chi_tiet[0].so_luong}
+                                        </div>
+                                        {o.chi_tiet.length > 1 && (
+                                          <div style={{ fontSize: '12px', color: '#8A6562' }}>
+                                            +{o.chi_tiet.length - 1} sản phẩm khác (Tổng {totalItemsQty} cái)
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '700', color: '#DB5898', whiteSpace: 'nowrap' }}>
+                                    <div>{Number(o.tong_thanh_toan).toLocaleString('vi-VN')} đ</div>
+                                    <div style={{ fontSize: '11px', fontWeight: '600', color: '#735754' }}>
+                                      {o.phuong_thuc_tt || 'COD'}
+                                    </div>
+                                  </td>
+                                  <td style={{ padding: '14px 16px' }}>
+                                    <select
+                                      value={o.trang_thai_dh}
+                                      disabled={updatingOrderId === o.ma_dh}
+                                      onChange={(e) => handleOrderStatusChange(o.ma_dh, e.target.value)}
+                                      style={{
+                                        backgroundColor: statusStyle.bg,
+                                        color: statusStyle.color,
+                                        border: `1px solid ${statusStyle.color}`,
+                                        borderRadius: '6px',
+                                        padding: '5px 8px',
+                                        fontSize: '12px',
+                                        fontWeight: '700',
+                                        cursor: updatingOrderId === o.ma_dh ? 'wait' : 'pointer'
+                                      }}
+                                    >
+                                      {ORDER_STATUS_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value} style={{ backgroundColor: '#fff', color: '#4B3635' }}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td style={{ padding: '14px 16px' }}>
+                                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedOrderDetail(o)}
+                                        style={{
+                                          padding: '6px 10px',
+                                          backgroundColor: '#946C68',
+                                          color: '#fff',
+                                          border: 'none',
+                                          borderRadius: '6px',
+                                          fontSize: '12px',
+                                          fontWeight: '600',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Xem
+                                      </button>
+
+                                      {isPending ? (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditOrderModal(o)}
+                                            style={{
+                                              padding: '6px 10px',
+                                              backgroundColor: '#D49A42',
+                                              color: '#fff',
+                                              border: 'none',
+                                              borderRadius: '6px',
+                                              fontSize: '12px',
+                                              fontWeight: '600',
+                                              cursor: 'pointer'
+                                            }}
+                                          >
+                                            Sửa
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteOrder(o)}
+                                            style={{
+                                              padding: '6px 10px',
+                                              backgroundColor: '#C95B5B',
+                                              color: '#fff',
+                                              border: 'none',
+                                              borderRadius: '6px',
+                                              fontSize: '12px',
+                                              fontWeight: '600',
+                                              cursor: 'pointer'
+                                            }}
+                                          >
+                                            Xóa
+                                          </button>
+                                        </>
+                                      ) : (
+                                        <span
+                                          title="Đơn đã xác nhận hoặc đang giao không thể sửa/xóa"
+                                          style={{
+                                            fontSize: '11px',
+                                            color: '#9C8380',
+                                            backgroundColor: '#F6ECEA',
+                                            padding: '4px 8px',
+                                            borderRadius: '6px',
+                                            fontWeight: '600',
+                                            whiteSpace: 'nowrap'
+                                          }}
+                                        >
+                                          Đã khóa
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>
-
-                <div style={{ gridColumn: 'span 2' }}>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>Mô tả chi tiết</label>
-                  <input
-                    type="text"
-                    value={moTaChiTiet}
-                    onChange={(e) => setMoTaChiTiet(e.target.value)}
-                    placeholder="Mô tả kiểu dáng, chất liệu cao cấp..."
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
               </div>
+            )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                {editingMaSp && (
-                  <button type="button" onClick={resetForm} style={{ padding: '10px 22px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
-                    Hủy
-                  </button>
-                )}
-                <button type="submit" style={{ padding: '10px 24px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
-                  {editingMaSp ? 'Lưu thay đổi' : 'Thêm mới'}
-                </button>
-              </div>
-            </form>
-
-            <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-                <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
-                  Danh sách sản phẩm ({filteredProducts.length})
-                </h3>
-
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  <select
-                    value={selectedCategory}
-                    onChange={(e) => setSelectedCategory(e.target.value)}
-                    style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
-                  >
-                    <option value="Tất cả">Tất cả danh mục</option>
-                    {categoryList.map((dm) => (
-                      <option key={dm} value={dm}>
-                        {dm}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Tìm tên SP, mã SP, danh mục..."
-                    style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
-                  />
-                </div>
-              </div>
-
-              {loading ? (
-                <p style={{ color: '#735754' }}>Đang tải dữ liệu...</p>
-              ) : (
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #E6D5D2' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>STT</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Mã SP</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên sản phẩm</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hình ảnh</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Danh mục</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Giá bán</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredProducts.length === 0 ? (
-                        <tr><td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>Không có sản phẩm nào.</td></tr>
-                      ) : (
-                        filteredProducts.map((item) => (
-                          <tr key={item.ma_sp} style={{ borderBottom: '1px solid #F5ECEA' }}>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635', fontWeight: '600' }}>
-                              {item.displayStt}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>{item.ma_sku}</td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                              <strong style={{ color: '#3B2827' }}>{item.ten_sp}</strong>
-                            </td>
-                            <td style={{ padding: '10px 16px' }}>
-                              {item.hinh_anh ? (
-                                <img
-                                  src={item.hinh_anh}
-                                  alt={item.ten_sp}
-                                  onClick={() => setPreviewImage({ src: item.hinh_anh, name: item.ten_sp })}
-                                  title="Bấm để xem ảnh rõ hơn"
-                                  style={{
-                                    width: '44px',
-                                    height: '56px',
-                                    objectFit: 'cover',
-                                    borderRadius: '6px',
-                                    border: '1px solid #DFC9C5',
-                                    cursor: 'zoom-in',
-                                    display: 'block'
-                                  }}
-                                />
-                              ) : (
-                                <span style={{ fontSize: '12px', color: '#9C8380', fontStyle: 'italic' }}>
-                                  Chưa có ảnh
-                                </span>
-                              )}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{item.ten_danh_muc || '-'}</td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                              {renderProductStatusBadge(item)}
-                            </td>
-                            <td style={{ padding: '14px 16px' }}>
-                              <div style={{ display: 'flex', gap: '8px' }}>
-                                <button onClick={() => handleEdit(item)} style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Sửa</button>
-                                <button onClick={() => handleDelete(item.ma_sp)} style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Xóa</button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB QUẢN LÝ ĐƠN HÀNG */}
-        {activeMenu === 'donhang' && (
-          <div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px', marginBottom: '20px' }}>
-              {ORDER_STATUS_OPTIONS.map((st) => {
-                const count = orders.filter((o) => o.trang_thai_dh === st.value).length;
-                const isSelected = selectedOrderStatus === st.value;
-                return (
-                  <div
-                    key={st.value}
-                    onClick={() => setSelectedOrderStatus(isSelected ? 'Tất cả' : st.value)}
-                    style={{
-                      backgroundColor: isSelected ? st.bg : '#FFFDFC',
-                      padding: '14px 16px',
-                      borderRadius: '12px',
-                      border: isSelected ? `2px solid ${st.color}` : '1px solid #E6D5D2',
-                      boxShadow: '0 4px 10px rgba(169, 130, 126, 0.07)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: st.color, marginBottom: '4px' }}>
-                      {st.label}
-                    </div>
-                    <div style={{ fontSize: '22px', fontWeight: '700', color: '#4B3635' }}>{count}</div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-                <div>
-                  <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
-                    Danh sách đơn hàng ({filteredOrders.length})
+            {/* TAB QUẢN LÝ NGƯỜI DÙNG */}
+            {activeMenu === 'nguoidung' && (
+              <div>
+                <form
+                  onSubmit={handleUserSubmit}
+                  style={{
+                    backgroundColor: '#FFFDFC',
+                    padding: '24px 28px',
+                    borderRadius: '14px',
+                    marginBottom: '24px',
+                    border: '1px solid #E6D5D2',
+                    boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)'
+                  }}
+                >
+                  <h3 style={{ marginBottom: '20px', color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                    {editingUserId ? `Cập nhật người dùng #${editingUserOrder}` : 'Thêm người dùng mới'}
                   </h3>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#735754' }}>
-                    Lưu ý: Đơn ở trạng thái <strong>Chờ xác nhận</strong> được phép Sửa / Xóa. Đơn đã xác nhận hoặc đang giao sẽ bị khóa chỉnh sửa.
-                  </p>
-                </div>
 
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  <select
-                    value={selectedOrderStatus}
-                    onChange={(e) => setSelectedOrderStatus(e.target.value)}
-                    style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
-                  >
-                    <option value="Tất cả">Tất cả trạng thái</option>
-                    {ORDER_STATUS_OPTIONS.map((st) => (
-                      <option key={st.value} value={st.value}>
-                        {st.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    value={orderSearchTerm}
-                    onChange={(e) => setOrderSearchTerm(e.target.value)}
-                    placeholder="Tìm mã đơn, người nhận, SĐT, địa chỉ..."
-                    style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', minWidth: '240px' }}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={fetchOrders}
+                  <div
                     style={{
-                      padding: '8px 14px',
-                      backgroundColor: '#A9827E',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '8px',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      cursor: 'pointer'
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: '18px 24px',
+                      marginBottom: '22px'
                     }}
                   >
-                    Làm mới
-                  </button>
-                </div>
-              </div>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Họ và tên *
+                      </label>
+                      <input
+                        type="text"
+                        value={hoTen}
+                        onChange={(e) => setHoTen(e.target.value)}
+                        placeholder="VD: Nguyễn Thị Gia Hân"
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
 
-              {loadingOrders ? (
-                <p style={{ color: '#735754' }}>Đang tải danh sách đơn hàng...</p>
-              ) : (
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #E6D5D2' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Mã ĐH</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Ngày đặt</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Người nhận</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Địa chỉ giao</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Sản phẩm</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tổng tiền</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredOrders.length === 0 ? (
-                        <tr>
-                          <td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>
-                            Chưa có đơn hàng nào phù hợp.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredOrders.map((o) => {
-                          const statusStyle = getOrderStatusStyle(o.trang_thai_dh);
-                          const isPending = o.trang_thai_dh === 'ChoXacNhan';
-                          const totalItemsQty = (o.chi_tiet || []).reduce(
-                            (sum, line) => sum + Number(line.so_luong || 0),
-                            0
-                          );
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Tên đăng nhập *
+                      </label>
+                      <input
+                        type="text"
+                        value={tenDangNhapUser}
+                        onChange={(e) => setTenDangNhapUser(e.target.value)}
+                        placeholder="VD: giahan2026"
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
 
-                          return (
-                            <tr key={o.ma_dh} style={{ borderBottom: '1px solid #F5ECEA' }}>
-                              <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '700', color: '#4B3635' }}>
-                                #{o.ma_dh}
-                              </td>
-                              <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', whiteSpace: 'nowrap' }}>
-                                {formatDateTime(o.ngay_dat)}
-                              </td>
-                              <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                                <div style={{ fontWeight: '700', color: '#3B2827' }}>{o.nguoi_nhan}</div>
-                                <div style={{ fontSize: '12px', color: '#735754' }}>{o.sdt_nhan}</div>
-                              </td>
-                              <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', maxWidth: '200px' }}>
-                                {o.dia_chi_giao}
-                              </td>
-                              <td style={{ padding: '14px 16px', fontSize: '13px', color: '#4B3635' }}>
-                                {(o.chi_tiet || []).length === 0 ? (
-                                  <span style={{ color: '#9C8380', fontStyle: 'italic' }}>Không có chi tiết</span>
-                                ) : (
-                                  <div>
-                                    <div style={{ fontWeight: '600' }}>
-                                      {o.chi_tiet[0].ten_sp} × {o.chi_tiet[0].so_luong}
-                                    </div>
-                                    {o.chi_tiet.length > 1 && (
-                                      <div style={{ fontSize: '12px', color: '#8A6562' }}>
-                                        +{o.chi_tiet.length - 1} sản phẩm khác (Tổng {totalItemsQty} cái)
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                              <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '700', color: '#DB5898', whiteSpace: 'nowrap' }}>
-                                <div>{Number(o.tong_thanh_toan).toLocaleString('vi-VN')} đ</div>
-                                <div style={{ fontSize: '11px', fontWeight: '600', color: '#735754' }}>
-                                  {o.phuong_thuc_tt || 'COD'}
-                                </div>
-                              </td>
-                              <td style={{ padding: '14px 16px' }}>
-                                <select
-                                  value={o.trang_thai_dh}
-                                  disabled={updatingOrderId === o.ma_dh}
-                                  onChange={(e) => handleOrderStatusChange(o.ma_dh, e.target.value)}
-                                  style={{
-                                    backgroundColor: statusStyle.bg,
-                                    color: statusStyle.color,
-                                    border: `1px solid ${statusStyle.color}`,
-                                    borderRadius: '6px',
-                                    padding: '5px 8px',
-                                    fontSize: '12px',
-                                    fontWeight: '700',
-                                    cursor: updatingOrderId === o.ma_dh ? 'wait' : 'pointer'
-                                  }}
-                                >
-                                  {ORDER_STATUS_OPTIONS.map((opt) => (
-                                    <option key={opt.value} value={opt.value} style={{ backgroundColor: '#fff', color: '#4B3635' }}>
-                                      {opt.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                              <td style={{ padding: '14px 16px' }}>
-                                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedOrderDetail(o)}
-                                    style={{
-                                      padding: '6px 10px',
-                                      backgroundColor: '#946C68',
-                                      color: '#fff',
-                                      border: 'none',
-                                      borderRadius: '6px',
-                                      fontSize: '12px',
-                                      fontWeight: '600',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    Xem
-                                  </button>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Email
+                      </label>
+                      <input
+                        type="email"
+                        value={emailUser}
+                        onChange={(e) => setEmailUser(e.target.value)}
+                        placeholder="VD: giahan@arentfashion.vn"
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
 
-                                  {isPending ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => openEditOrderModal(o)}
-                                        style={{
-                                          padding: '6px 10px',
-                                          backgroundColor: '#D49A42',
-                                          color: '#fff',
-                                          border: 'none',
-                                          borderRadius: '6px',
-                                          fontSize: '12px',
-                                          fontWeight: '600',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Sửa
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteOrder(o)}
-                                        style={{
-                                          padding: '6px 10px',
-                                          backgroundColor: '#C95B5B',
-                                          color: '#fff',
-                                          border: 'none',
-                                          borderRadius: '6px',
-                                          fontSize: '12px',
-                                          fontWeight: '600',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        Xóa
-                                      </button>
-                                    </>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Mật khẩu *
+                      </label>
+                      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          value={matKhauUser}
+                          onChange={(e) => setMatKhauUser(e.target.value)}
+                          placeholder="Nhập mật khẩu"
+                          style={{ width: '100%', padding: '10px 56px 10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          style={{
+                            position: 'absolute',
+                            right: '10px',
+                            background: 'none',
+                            border: 'none',
+                            color: '#8A6562',
+                            fontSize: '12px',
+                            fontWeight: '700',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {showPassword ? 'Ẩn' : 'Hiện'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Số điện thoại * (10 số, bắt đầu bằng 0)
+                      </label>
+                      <input
+                        type="tel"
+                        value={dienThoaiUser}
+                        onChange={handleUserPhoneChange}
+                        placeholder="0901234567"
+                        maxLength={10}
+                        inputMode="numeric"
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Vai trò *
+                      </label>
+                      <select
+                        value={maVaiTroUser}
+                        onChange={(e) => setMaVaiTroUser(Number(e.target.value))}
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      >
+                        {ROLE_OPTIONS.map((role) => (
+                          <option key={role.value} value={role.value}>
+                            {role.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Trạng thái tài khoản
+                      </label>
+                      <select
+                        value={trangThaiUser}
+                        onChange={(e) => setTrangThaiUser(Number(e.target.value))}
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      >
+                        {USER_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div style={{ gridColumn: 'span 2' }}>
+                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
+                        Địa chỉ
+                      </label>
+                      <input
+                        type="text"
+                        value={diaChiUser}
+                        onChange={(e) => setDiaChiUser(e.target.value)}
+                        placeholder="Số nhà, đường, phường/xã, quận/huyện, TP..."
+                        style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    {editingUserId && (
+                      <button type="button" onClick={resetUserForm} style={{ padding: '10px 22px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                        Hủy
+                      </button>
+                    )}
+                    <button type="submit" style={{ padding: '10px 24px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
+                      {editingUserId ? 'Lưu thay đổi' : 'Thêm người dùng'}
+                    </button>
+                  </div>
+                </form>
+
+                <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                    <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
+                      Danh sách người dùng ({filteredUsers.length})
+                    </h3>
+
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                      <select
+                        value={selectedRoleFilter}
+                        onChange={(e) => setSelectedRoleFilter(e.target.value)}
+                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
+                      >
+                        <option value="Tất cả">Tất cả vai trò</option>
+                        {ROLE_OPTIONS.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        value={userSearchTerm}
+                        onChange={(e) => setUserSearchTerm(e.target.value)}
+                        placeholder="Tìm họ tên, username, email, SĐT..."
+                        style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', minWidth: '230px' }}
+                      />
+                    </div>
+                  </div>
+
+                  {loadingUsers ? (
+                    <p style={{ color: '#735754' }}>Đang tải danh sách người dùng...</p>
+                  ) : (
+                    <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #E6D5D2' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>STT</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Họ và tên</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên đăng nhập / Email</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Số điện thoại</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Vai trò</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Địa chỉ</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredUsers.length === 0 ? (
+                            <tr>
+                              <td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>
+                                Không có người dùng nào phù hợp.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredUsers.map((u) => (
+                              <tr key={u.ma_nd} style={{ borderBottom: '1px solid #F5ECEA' }}>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>
+                                  {u.displayOrder}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                  <strong style={{ color: '#3B2827' }}>{u.ho_ten}</strong>
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '13px', color: '#4B3635' }}>
+                                  <div style={{ fontWeight: '600' }}>{u.ten_dang_nhap}</div>
+                                  {u.email && <div style={{ fontSize: '12px', color: '#735754' }}>{u.email}</div>}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                  {u.dien_thoai}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px' }}>
+                                  {renderRoleBadge(u)}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', maxWidth: '220px' }}>
+                                  {u.dia_chi || <span style={{ color: '#9C8380', fontStyle: 'italic' }}>Chưa cập nhật</span>}
+                                </td>
+                                <td style={{ padding: '14px 16px', fontSize: '14px' }}>
+                                  {Number(u.trang_thai) === 1 ? (
+                                    <span style={{ color: '#2F855A', backgroundColor: '#E6FFFA', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                                      Hoạt động
+                                    </span>
                                   ) : (
-                                    <span
-                                      title="Đơn đã xác nhận hoặc đang giao không thể sửa/xóa"
-                                      style={{
-                                        fontSize: '11px',
-                                        color: '#9C8380',
-                                        backgroundColor: '#F6ECEA',
-                                        padding: '4px 8px',
-                                        borderRadius: '6px',
-                                        fontWeight: '600',
-                                        whiteSpace: 'nowrap'
-                                      }}
-                                    >
+                                    <span style={{ color: '#C53030', backgroundColor: '#FFF5F5', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                                       Đã khóa
                                     </span>
                                   )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
+                                </td>
+                                <td style={{ padding: '14px 16px' }}>
+                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                      onClick={() => handleEditUser(u)}
+                                      style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
+                                    >
+                                      Sửa
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteUser(u)}
+                                      style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
+                                    >
+                                      Xóa
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
-        )}
-
-        {/* TAB QUẢN LÝ NGƯỜI DÙNG */}
-        {activeMenu === 'nguoidung' && (
-          <div>
-            <form
-              onSubmit={handleUserSubmit}
-              style={{
-                backgroundColor: '#FFFDFC',
-                padding: '24px 28px',
-                borderRadius: '14px',
-                marginBottom: '24px',
-                border: '1px solid #E6D5D2',
-                boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)'
-              }}
-            >
-              <h3 style={{ marginBottom: '20px', color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
-                {editingUserId ? `Cập nhật người dùng #${editingUserOrder}` : 'Thêm người dùng mới'}
-              </h3>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
-                  gap: '18px 24px',
-                  marginBottom: '22px'
-                }}
-              >
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Họ và tên *
-                  </label>
-                  <input
-                    type="text"
-                    value={hoTen}
-                    onChange={(e) => setHoTen(e.target.value)}
-                    placeholder="VD: Nguyễn Thị Gia Hân"
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Tên đăng nhập *
-                  </label>
-                  <input
-                    type="text"
-                    value={tenDangNhapUser}
-                    onChange={(e) => setTenDangNhapUser(e.target.value)}
-                    placeholder="VD: giahan2026"
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    value={emailUser}
-                    onChange={(e) => setEmailUser(e.target.value)}
-                    placeholder="VD: giahan@arentfashion.vn"
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Mật khẩu *
-                  </label>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={matKhauUser}
-                      onChange={(e) => setMatKhauUser(e.target.value)}
-                      placeholder="Nhập mật khẩu"
-                      style={{ width: '100%', padding: '10px 56px 10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      style={{
-                        position: 'absolute',
-                        right: '10px',
-                        background: 'none',
-                        border: 'none',
-                        color: '#8A6562',
-                        fontSize: '12px',
-                        fontWeight: '700',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {showPassword ? 'Ẩn' : 'Hiện'}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Số điện thoại * (10 số, bắt đầu bằng 0)
-                  </label>
-                  <input
-                    type="tel"
-                    value={dienThoaiUser}
-                    onChange={handleUserPhoneChange}
-                    placeholder="0901234567"
-                    maxLength={10}
-                    inputMode="numeric"
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Vai trò *
-                  </label>
-                  <select
-                    value={maVaiTroUser}
-                    onChange={(e) => setMaVaiTroUser(Number(e.target.value))}
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  >
-                    {ROLE_OPTIONS.map((role) => (
-                      <option key={role.value} value={role.value}>
-                        {role.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Trạng thái tài khoản
-                  </label>
-                  <select
-                    value={trangThaiUser}
-                    onChange={(e) => setTrangThaiUser(Number(e.target.value))}
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  >
-                    {USER_STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ gridColumn: 'span 2' }}>
-                  <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: '#634846' }}>
-                    Địa chỉ
-                  </label>
-                  <input
-                    type="text"
-                    value={diaChiUser}
-                    onChange={(e) => setDiaChiUser(e.target.value)}
-                    placeholder="Số nhà, đường, phường/xã, quận/huyện, TP..."
-                    style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', backgroundColor: '#fff', color: '#4B3635', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                {editingUserId && (
-                  <button type="button" onClick={resetUserForm} style={{ padding: '10px 22px', backgroundColor: '#BFA19E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
-                    Hủy
-                  </button>
-                )}
-                <button type="submit" style={{ padding: '10px 24px', backgroundColor: '#A9827E', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>
-                  {editingUserId ? 'Lưu thay đổi' : 'Thêm người dùng'}
-                </button>
-              </div>
-            </form>
-
-            <div style={{ backgroundColor: '#FFFDFC', padding: '24px', borderRadius: '14px', border: '1px solid #E6D5D2', boxShadow: '0 4px 12px rgba(169, 130, 126, 0.08)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-                <h3 style={{ margin: 0, color: '#8A6562', fontSize: '18px', fontWeight: '700' }}>
-                  Danh sách người dùng ({filteredUsers.length})
-                </h3>
-
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  <select
-                    value={selectedRoleFilter}
-                    onChange={(e) => setSelectedRoleFilter(e.target.value)}
-                    style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff' }}
-                  >
-                    <option value="Tất cả">Tất cả vai trò</option>
-                    {ROLE_OPTIONS.map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    value={userSearchTerm}
-                    onChange={(e) => setUserSearchTerm(e.target.value)}
-                    placeholder="Tìm họ tên, username, email, SĐT..."
-                    style={{ padding: '8px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', color: '#4B3635', backgroundColor: '#fff', minWidth: '230px' }}
-                  />
-                </div>
-              </div>
-
-              {loadingUsers ? (
-                <p style={{ color: '#735754' }}>Đang tải danh sách người dùng...</p>
-              ) : (
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #E6D5D2' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#fff', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#A9827E', color: '#fff' }}>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>STT</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Họ và tên</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên đăng nhập / Email</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Số điện thoại</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Vai trò</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Địa chỉ</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
-                        <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hành động</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredUsers.length === 0 ? (
-                        <tr>
-                          <td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>
-                            Không có người dùng nào phù hợp.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredUsers.map((u) => (
-                          <tr key={u.ma_nd} style={{ borderBottom: '1px solid #F5ECEA' }}>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>
-                              {u.displayOrder}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                              <strong style={{ color: '#3B2827' }}>{u.ho_ten}</strong>
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '13px', color: '#4B3635' }}>
-                              <div style={{ fontWeight: '600' }}>{u.ten_dang_nhap}</div>
-                              {u.email && <div style={{ fontSize: '12px', color: '#735754' }}>{u.email}</div>}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                              {u.dien_thoai}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px' }}>
-                              {renderRoleBadge(u)}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '13px', color: '#634846', maxWidth: '220px' }}>
-                              {u.dia_chi || <span style={{ color: '#9C8380', fontStyle: 'italic' }}>Chưa cập nhật</span>}
-                            </td>
-                            <td style={{ padding: '14px 16px', fontSize: '14px' }}>
-                              {Number(u.trang_thai) === 1 ? (
-                                <span style={{ color: '#2F855A', backgroundColor: '#E6FFFA', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
-                                  Hoạt động
-                                </span>
-                              ) : (
-                                <span style={{ color: '#C53030', backgroundColor: '#FFF5F5', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
-                                  Đã khóa
-                                </span>
-                              )}
-                            </td>
-                            <td style={{ padding: '14px 16px' }}>
-                              <div style={{ display: 'flex', gap: '8px' }}>
-                                <button
-                                  onClick={() => handleEditUser(u)}
-                                  style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-                                >
-                                  Sửa
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteUser(u)}
-                                  style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
-                                >
-                                  Xóa
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </main>
+        </main>
+      </div>
 
       {/* Modal Sửa thông tin Đơn Hàng (chỉ dành cho đơn Chờ xác nhận) */}
       {editingOrder && (
