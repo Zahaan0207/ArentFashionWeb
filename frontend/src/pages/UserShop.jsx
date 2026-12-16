@@ -14,8 +14,8 @@ import catEarringImg from '../assets/figma/cat-earring.png';
 import catShoesImg from '../assets/figma/cat-shoes.png';
 import catDoveImg from '../assets/figma/cat-dove.png';
 
-const DRESS_CATEGORIES = ['Tất cả', 'Đầm dạ hội dài', 'Đầm xẻ tà', 'Đầm công chúa', 'Áo choàng lông thú'];
-const ACCESSORY_CATEGORIES = ['Cài tóc', 'Dây chuyền', 'Bông tai', 'Giày'];
+const DRESS_CATEGORIES = ['Tất cả', 'Trang phục'];
+const ACCESSORY_CATEGORIES = ['Vương miện', 'Dây chuyền', 'Cài tóc', 'Bông tai', 'Giày', 'Giày phụ kiện'];
 const SIZE_OPTIONS = ['S', 'M', 'L'];
 const PHONE_REGEX = /^0\d{9}$/;
 
@@ -81,8 +81,8 @@ function UserShop({ user, onLogout }) {
     const matchCategory =
       selectedCategory === 'Tất cả'
         ? true
-        : selectedCategory === 'Trang phục'
-          ? ['đầm dạ hội dài', 'đầm xẻ tà', 'đầm công chúa', 'áo choàng lông thú'].includes(catName)
+        : selectedCategory === 'Phụ kiện'
+          ? ACCESSORY_CATEGORIES.map((c) => c.toLowerCase()).includes(catName)
           : catName === selectedCategory.toLowerCase();
 
     return matchKeyword && matchCategory;
@@ -1037,6 +1037,7 @@ function UserShop({ user, onLogout }) {
                   }}
                 />
 
+                {/* HÀNG 1: VƯƠNG MIỆN & TRANG PHỤC */}
                 <div
                   style={{
                     position: 'relative',
@@ -1049,9 +1050,9 @@ function UserShop({ user, onLogout }) {
                     paddingRight: 'min(80px, 8%)'
                   }}
                 >
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Cài tóc')}>
-                    <img src={catCrownImg} alt="Cài tóc" style={{ width: '152px', maxWidth: '28vw', height: 'auto' }} />
-                    <span className="arent-category-label">CÀI TÓC</span>
+                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Vương miện')}>
+                    <img src={catCrownImg} alt="Vương miện" style={{ width: '152px', maxWidth: '28vw', height: 'auto' }} />
+                    <span className="arent-category-label">VƯƠNG MIỆN</span>
                   </button>
 
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Trang phục')}>
@@ -1060,6 +1061,7 @@ function UserShop({ user, onLogout }) {
                   </button>
                 </div>
 
+                {/* HÀNG 2: DÂY CHUYỀN, CÀI TÓC, BÔNG TAI */}
                 <div
                   style={{
                     position: 'relative',
@@ -1088,6 +1090,7 @@ function UserShop({ user, onLogout }) {
                   </button>
                 </div>
 
+                {/* HÀNG 3: GIÀY & PHỤ KIỆN */}
                 <div
                   style={{
                     position: 'relative',
@@ -1104,9 +1107,9 @@ function UserShop({ user, onLogout }) {
                     <span className="arent-category-label">GIÀY</span>
                   </button>
 
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Cài tóc')}>
-                    <img src={catDoveImg} alt="Cài tóc" style={{ width: '160px', maxWidth: '28vw', height: 'auto' }} />
-                    <span className="arent-category-label">CÀI TÓC</span>
+                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Phụ kiện')}>
+                    <img src={catDoveImg} alt="Phụ kiện" style={{ width: '160px', maxWidth: '28vw', height: 'auto' }} />
+                    <span className="arent-category-label">PHỤ KIỆN</span>
                   </button>
                 </div>
               </div>

@@ -1072,9 +1072,9 @@ function AdminPage({ user, onLogout }) {
                     </div>
 
                     {/* 3 Ô CHỌN HÌNH ẢNH CHO SẢN PHẨM */}
-                    {renderImageSlot(1, 'Hình ảnh 1 (Ảnh chính mặc định)', hinhAnh, setHinhAnh, fileInputRef1)}
-                    {renderImageSlot(2, 'Hình ảnh 2 (Góc chụp 2)', hinhAnh2, setHinhAnh2, fileInputRef2)}
-                    {renderImageSlot(3, 'Hình ảnh 3 (Góc chụp 3)', hinhAnh3, setHinhAnh3, fileInputRef3)}
+                    {renderImageSlot(1, 'Hình ảnh 1', hinhAnh, setHinhAnh, fileInputRef1)}
+                    {renderImageSlot(2, 'Hình ảnh 2', hinhAnh2, setHinhAnh2, fileInputRef2)}
+                    {renderImageSlot(3, 'Hình ảnh 3', hinhAnh3, setHinhAnh3, fileInputRef3)}
 
                     <div style={{ gridColumn: 'span 3' }}>
                       <label style={labelStyle}>Mô tả chi tiết</label>
