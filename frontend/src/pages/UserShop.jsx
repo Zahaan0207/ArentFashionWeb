@@ -968,7 +968,7 @@ function UserShop({ user, onLogout }) {
                     cursor: Number(selectedProduct.trang_thai) === 0 ? 'not-allowed' : 'pointer'
                   }}
                 >
-                  {Number(selectedProduct.trang_thai) === 0 ? 'Ngừng bán' : 'Đặt lịch ngay'}
+                  {Number(selectedProduct.trang_thai) === 0 ? 'Ngừng bán' : 'Mua ngay'}
                 </button>
               </div>
             </div>
@@ -1491,7 +1491,7 @@ function UserShop({ user, onLogout }) {
                     fontWeight: '700'
                   }}
                 >
-                  {submittingOrder ? 'Đang xác nhận...' : 'Xác nhận đặt lịch'}
+                  {submittingOrder ? 'Đang xác nhận...' : 'Mua ngay'}
                 </button>
               </div>
             </form>
