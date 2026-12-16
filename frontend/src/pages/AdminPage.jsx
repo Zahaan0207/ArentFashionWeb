@@ -31,10 +31,6 @@ const ORDER_STATUS_OPTIONS = [
 const PAYMENT_METHODS = ['COD', 'Chuyển khoản', 'Ví MoMo'];
 
 const DEFAULT_CATEGORIES = [
-  'Đầm dạ hội dài',
-  'Đầm xẻ tà',
-  'Đầm công chúa',
-  'Áo choàng lông thú',
   'Cài tóc',
   'Dây chuyền',
   'Bông tai',
