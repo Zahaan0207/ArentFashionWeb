@@ -620,7 +620,7 @@ function UserShop({ user, onLogout }) {
                 <span className="arent-category-label">CÀI TÓC</span>
               </button>
 
-              <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Tất cả')}>
+              <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Trang phục')}>
                 <img src={catDressImg} alt="Trang phục" style={{ width: '154px', maxWidth: '28vw', height: 'auto' }} />
                 <span className="arent-category-label">TRANG PHỤC</span>
               </button>

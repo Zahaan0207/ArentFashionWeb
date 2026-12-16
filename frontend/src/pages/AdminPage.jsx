@@ -31,10 +31,16 @@ const ORDER_STATUS_OPTIONS = [
 const PAYMENT_METHODS = ['COD', 'Chuyển khoản', 'Ví MoMo'];
 
 const DEFAULT_CATEGORIES = [
+  // Nhóm Trang phục
   'Đầm dạ hội dài',
   'Đầm xẻ tà',
   'Đầm công chúa',
-  'Áo choàng lông thú'
+  'Áo choàng lông thú',
+  // Nhóm Phụ kiện
+  'Cài tóc',
+  'Dây chuyền',
+  'Bông tai',
+  'Giày'
 ];
 
 const MAX_IMAGE_SIZE_BYTES = 1.5 * 1024 * 1024;
@@ -196,17 +202,22 @@ function AdminPage({ user, onLogout }) {
     displayStt: idx + 1
   }));
 
-  const filteredProducts = productsWithOrder.filter((item) => {
+  const filteredProducts = products.filter((item) => {
     const keyword = searchTerm.trim().toLowerCase();
     const matchKeyword =
       !keyword ||
       item.ten_sp?.toLowerCase().includes(keyword) ||
       item.ma_sku?.toLowerCase().includes(keyword) ||
       item.ten_danh_muc?.toLowerCase().includes(keyword) ||
-      String(item.displayStt).includes(keyword);
+      item.mo_ta_chi_tiet?.toLowerCase().includes(keyword);
 
+    const catName = String(item.ten_danh_muc || '').toLowerCase();
     const matchCategory =
-      selectedCategory === 'Tất cả' || item.ten_danh_muc === selectedCategory;
+      selectedCategory === 'Tất cả'
+        ? true
+        : selectedCategory === 'Trang phục'
+          ? ['đầm dạ hội dài', 'đầm xẻ tà', 'đầm công chúa', 'áo choàng lông thú'].includes(catName)
+          : catName === selectedCategory.toLowerCase();
 
     return matchKeyword && matchCategory;
   });
@@ -633,9 +644,9 @@ function AdminPage({ user, onLogout }) {
 
   const getHeaderTitle = () => {
     if (activeMenu === 'dashboard') return 'Tổng quan cửa hàng';
-    if (activeMenu === 'donhang') return 'Quản lý Đơn Hàng (DONHANG)';
-    if (activeMenu === 'nguoidung') return 'Quản lý Người Dùng (NGUOIDUNG)';
-    return 'Quản lý danh mục Sản Phẩm (SANPHAM)';
+    if (activeMenu === 'donhang') return 'Quản lý Đơn Hàng';
+    if (activeMenu === 'nguoidung') return 'Quản lý Người Dùng';
+    return 'Quản lý danh mục Sản Phẩm';
   };
 
   const sidebarBtnStyle = (menuKey) => {
