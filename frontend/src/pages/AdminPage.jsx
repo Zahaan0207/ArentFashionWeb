@@ -31,12 +31,10 @@ const ORDER_STATUS_OPTIONS = [
 const PAYMENT_METHODS = ['COD', 'Chuyển khoản', 'Ví MoMo'];
 
 const DEFAULT_CATEGORIES = [
-  // Nhóm Trang phục
   'Đầm dạ hội dài',
   'Đầm xẻ tà',
   'Đầm công chúa',
   'Áo choàng lông thú',
-  // Nhóm Phụ kiện
   'Cài tóc',
   'Dây chuyền',
   'Bông tai',
@@ -73,7 +71,7 @@ const formatDateTime = (dateStr) => {
 };
 
 function AdminPage({ user, onLogout }) {
-  const [activeMenu, setActiveMenu] = useState('nguoidung');
+  const [activeMenu, setActiveMenu] = useState('sanpham');
 
   // --- STATE SẢN PHẨM ---
   const [products, setProducts] = useState([]);
@@ -90,11 +88,15 @@ function AdminPage({ user, onLogout }) {
   const [soLuongTon, setSoLuongTon] = useState(1);
   const [giaBan, setGiaBan] = useState('');
   const [hinhAnh, setHinhAnh] = useState('');
+  const [hinhAnh2, setHinhAnh2] = useState('');
+  const [hinhAnh3, setHinhAnh3] = useState('');
   const [moTaChiTiet, setMoTaChiTiet] = useState('');
   const [trangThai, setTrangThai] = useState(1);
   const [previewImage, setPreviewImage] = useState(null);
 
-  const fileInputRef = useRef(null);
+  const fileInputRef1 = useRef(null);
+  const fileInputRef2 = useRef(null);
+  const fileInputRef3 = useRef(null);
 
   // --- STATE ĐƠN HÀNG ---
   const [orders, setOrders] = useState([]);
@@ -202,22 +204,17 @@ function AdminPage({ user, onLogout }) {
     displayStt: idx + 1
   }));
 
-  const filteredProducts = products.filter((item) => {
+  const filteredProducts = productsWithOrder.filter((item) => {
     const keyword = searchTerm.trim().toLowerCase();
     const matchKeyword =
       !keyword ||
       item.ten_sp?.toLowerCase().includes(keyword) ||
       item.ma_sku?.toLowerCase().includes(keyword) ||
       item.ten_danh_muc?.toLowerCase().includes(keyword) ||
-      item.mo_ta_chi_tiet?.toLowerCase().includes(keyword);
+      String(item.displayStt).includes(keyword);
 
-    const catName = String(item.ten_danh_muc || '').toLowerCase();
     const matchCategory =
-      selectedCategory === 'Tất cả'
-        ? true
-        : selectedCategory === 'Trang phục'
-          ? ['đầm dạ hội dài', 'đầm xẻ tà', 'đầm công chúa', 'áo choàng lông thú'].includes(catName)
-          : catName === selectedCategory.toLowerCase();
+      selectedCategory === 'Tất cả' || item.ten_danh_muc === selectedCategory;
 
     return matchKeyword && matchCategory;
   });
@@ -238,14 +235,16 @@ function AdminPage({ user, onLogout }) {
     setSoLuongTon(1);
     setGiaBan('');
     setHinhAnh('');
+    setHinhAnh2('');
+    setHinhAnh3('');
     setMoTaChiTiet('');
     setTrangThai(1);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    if (fileInputRef1.current) fileInputRef1.current.value = '';
+    if (fileInputRef2.current) fileInputRef2.current.value = '';
+    if (fileInputRef3.current) fileInputRef3.current.value = '';
   };
 
-  const handleFileChange = (e) => {
+  const handleFileChange = (slot) => (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -256,7 +255,7 @@ function AdminPage({ user, onLogout }) {
     }
 
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      alert('Ảnh nên nhỏ hơn 1.5MB để lưu ổn định vào cơ sở dữ liệu!');
+      alert('Mỗi ảnh nên nhỏ hơn 1.5MB để lưu ổn định vào cơ sở dữ liệu!');
       e.target.value = '';
       return;
     }
@@ -264,7 +263,9 @@ function AdminPage({ user, onLogout }) {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setHinhAnh(reader.result);
+        if (slot === 1) setHinhAnh(reader.result);
+        if (slot === 2) setHinhAnh2(reader.result);
+        if (slot === 3) setHinhAnh3(reader.result);
       }
     };
     reader.onerror = () => {
@@ -302,6 +303,8 @@ function AdminPage({ user, onLogout }) {
       so_luong_ton: Number(soLuongTon),
       gia_ban: Number(giaBan),
       hinh_anh: hinhAnh.trim() || null,
+      hinh_anh_2: hinhAnh2.trim() || null,
+      hinh_anh_3: hinhAnh3.trim() || null,
       mo_ta_chi_tiet: moTaChiTiet.trim() || null,
       trang_thai: Number(trangThai)
     };
@@ -330,11 +333,13 @@ function AdminPage({ user, onLogout }) {
     setSoLuongTon(item.so_luong_ton ?? 0);
     setGiaBan(item.gia_ban ?? '');
     setHinhAnh(item.hinh_anh || '');
+    setHinhAnh2(item.hinh_anh_2 || '');
+    setHinhAnh3(item.hinh_anh_3 || '');
     setMoTaChiTiet(item.mo_ta_chi_tiet || '');
     setTrangThai(item.trang_thai ?? 1);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    if (fileInputRef1.current) fileInputRef1.current.value = '';
+    if (fileInputRef2.current) fileInputRef2.current.value = '';
+    if (fileInputRef3.current) fileInputRef3.current.value = '';
     setActiveMenu('sanpham');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -644,9 +649,9 @@ function AdminPage({ user, onLogout }) {
 
   const getHeaderTitle = () => {
     if (activeMenu === 'dashboard') return 'Tổng quan cửa hàng';
-    if (activeMenu === 'donhang') return 'Quản lý Đơn Hàng';
-    if (activeMenu === 'nguoidung') return 'Quản lý Người Dùng';
-    return 'Quản lý danh mục Sản Phẩm';
+    if (activeMenu === 'donhang') return 'Quản lý Đơn Hàng (DONHANG)';
+    if (activeMenu === 'nguoidung') return 'Quản lý Người Dùng (NGUOIDUNG)';
+    return 'Quản lý danh mục Sản Phẩm (SANPHAM)';
   };
 
   const sidebarBtnStyle = (menuKey) => {
@@ -688,6 +693,79 @@ function AdminPage({ user, onLogout }) {
     fontWeight: '600',
     color: '#634846'
   };
+
+  const renderImageSlot = (slotNumber, labelText, imgValue, setImgValue, inputRef) => (
+    <div>
+      <label style={labelStyle}>{labelText}</label>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange(slotNumber)}
+        style={{ display: 'none' }}
+      />
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          style={{
+            padding: '8px 13px',
+            backgroundColor: '#946C68',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '9px',
+            fontSize: '12.5px',
+            fontWeight: '600',
+            cursor: 'pointer'
+          }}
+        >
+          {imgValue ? `Đổi ảnh ${slotNumber}` : `+ Chọn ảnh ${slotNumber}`}
+        </button>
+
+        {imgValue && (
+          <button
+            type="button"
+            onClick={() => {
+              setImgValue('');
+              if (inputRef.current) inputRef.current.value = '';
+            }}
+            style={{
+              padding: '7px 10px',
+              backgroundColor: '#FFF5F5',
+              color: '#C53030',
+              border: '1px solid #FEB2B2',
+              borderRadius: '9px',
+              fontSize: '12px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            Xóa
+          </button>
+        )}
+      </div>
+
+      {imgValue && (
+        <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <img
+            src={imgValue}
+            alt={labelText}
+            onClick={() => setPreviewImage({ src: imgValue, name: `${tenSp || 'Sản phẩm'} - Ảnh ${slotNumber}` })}
+            title="Bấm để phóng to"
+            style={{
+              width: '48px',
+              height: '62px',
+              objectFit: 'cover',
+              borderRadius: '7px',
+              border: '1px solid #DFC9C5',
+              cursor: 'zoom-in'
+            }}
+          />
+          <span style={{ fontSize: '11.5px', color: '#735754' }}>Ảnh {slotNumber}</span>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -993,80 +1071,12 @@ function AdminPage({ user, onLogout }) {
                       </select>
                     </div>
 
-                    <div>
-                      <label style={labelStyle}>Hình ảnh</label>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        style={{ display: 'none' }}
-                      />
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          style={{
-                            padding: '9px 14px',
-                            backgroundColor: '#946C68',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: '10px',
-                            fontSize: '13px',
-                            fontWeight: '600',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          + Thêm ảnh
-                        </button>
+                    {/* 3 Ô CHỌN HÌNH ẢNH CHO SẢN PHẨM */}
+                    {renderImageSlot(1, 'Hình ảnh 1 (Ảnh chính mặc định)', hinhAnh, setHinhAnh, fileInputRef1)}
+                    {renderImageSlot(2, 'Hình ảnh 2 (Góc chụp 2)', hinhAnh2, setHinhAnh2, fileInputRef2)}
+                    {renderImageSlot(3, 'Hình ảnh 3 (Góc chụp 3)', hinhAnh3, setHinhAnh3, fileInputRef3)}
 
-                        {hinhAnh && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHinhAnh('');
-                              if (fileInputRef.current) fileInputRef.current.value = '';
-                            }}
-                            style={{
-                              padding: '8px 12px',
-                              backgroundColor: '#FFF5F5',
-                              color: '#C53030',
-                              border: '1px solid #FEB2B2',
-                              borderRadius: '10px',
-                              fontSize: '12px',
-                              fontWeight: '600',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Xóa ảnh
-                          </button>
-                        )}
-                      </div>
-
-                      {hinhAnh && (
-                        <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <img
-                            src={hinhAnh}
-                            alt="Xem trước sản phẩm"
-                            onClick={() => setPreviewImage({ src: hinhAnh, name: tenSp || 'Xem trước sản phẩm' })}
-                            title="Bấm để phóng to"
-                            style={{
-                              width: '54px',
-                              height: '68px',
-                              objectFit: 'cover',
-                              borderRadius: '8px',
-                              border: '1px solid #DFC9C5',
-                              cursor: 'zoom-in'
-                            }}
-                          />
-                          <span style={{ fontSize: '12px', color: '#735754' }}>
-                            {hinhAnh.startsWith('data:image/') ? 'Đã chọn ảnh từ máy' : 'Đã có liên kết ảnh'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ gridColumn: 'span 2' }}>
+                    <div style={{ gridColumn: 'span 3' }}>
                       <label style={labelStyle}>Mô tả chi tiết</label>
                       <input
                         type="text"
@@ -1130,7 +1140,7 @@ function AdminPage({ user, onLogout }) {
                             <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>STT</th>
                             <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Mã SP</th>
                             <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Tên sản phẩm</th>
-                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hình ảnh</th>
+                            <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Hình ảnh (3)</th>
                             <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Danh mục</th>
                             <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Giá bán</th>
                             <th style={{ padding: '14px 16px', fontSize: '13px', fontWeight: '600' }}>Trạng thái</th>
@@ -1141,51 +1151,59 @@ function AdminPage({ user, onLogout }) {
                           {filteredProducts.length === 0 ? (
                             <tr><td colSpan="8" style={{ padding: '20px', textAlign: 'center', color: '#6b7280' }}>Không có sản phẩm nào.</td></tr>
                           ) : (
-                            filteredProducts.map((item) => (
-                              <tr key={item.ma_sp} style={{ borderBottom: '1px solid #F5ECEA' }}>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635', fontWeight: '600' }}>
-                                  {item.displayStt}
-                                </td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>{item.ma_sku}</td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                                  <strong style={{ color: '#3B2827' }}>{item.ten_sp}</strong>
-                                </td>
-                                <td style={{ padding: '10px 16px' }}>
-                                  {item.hinh_anh ? (
-                                    <img
-                                      src={item.hinh_anh}
-                                      alt={item.ten_sp}
-                                      onClick={() => setPreviewImage({ src: item.hinh_anh, name: item.ten_sp })}
-                                      title="Bấm để xem ảnh rõ hơn"
-                                      style={{
-                                        width: '44px',
-                                        height: '56px',
-                                        objectFit: 'cover',
-                                        borderRadius: '6px',
-                                        border: '1px solid #DFC9C5',
-                                        cursor: 'zoom-in',
-                                        display: 'block'
-                                      }}
-                                    />
-                                  ) : (
-                                    <span style={{ fontSize: '12px', color: '#9C8380', fontStyle: 'italic' }}>
-                                      Chưa có ảnh
-                                    </span>
-                                  )}
-                                </td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{item.ten_danh_muc || '-'}</td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
-                                <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
-                                  {renderProductStatusBadge(item)}
-                                </td>
-                                <td style={{ padding: '14px 16px' }}>
-                                  <div style={{ display: 'flex', gap: '8px' }}>
-                                    <button onClick={() => handleEdit(item)} style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Sửa</button>
-                                    <button onClick={() => handleDelete(item.ma_sp)} style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Xóa</button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))
+                            filteredProducts.map((item) => {
+                              const thumbs = [item.hinh_anh, item.hinh_anh_2, item.hinh_anh_3].filter(Boolean);
+                              return (
+                                <tr key={item.ma_sp} style={{ borderBottom: '1px solid #F5ECEA' }}>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635', fontWeight: '600' }}>
+                                    {item.displayStt}
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>{item.ma_sku}</td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                    <strong style={{ color: '#3B2827' }}>{item.ten_sp}</strong>
+                                  </td>
+                                  <td style={{ padding: '10px 16px' }}>
+                                    {thumbs.length > 0 ? (
+                                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                        {thumbs.map((src, idx) => (
+                                          <img
+                                            key={idx}
+                                            src={src}
+                                            alt={`${item.ten_sp} ${idx + 1}`}
+                                            onClick={() => setPreviewImage({ src, name: `${item.ten_sp} (Ảnh ${idx + 1})` })}
+                                            title={`Bấm để xem ảnh ${idx + 1}`}
+                                            style={{
+                                              width: '36px',
+                                              height: '46px',
+                                              objectFit: 'cover',
+                                              borderRadius: '5px',
+                                              border: idx === 0 ? '2px solid #A9827E' : '1px solid #DFC9C5',
+                                              cursor: 'zoom-in',
+                                              display: 'block'
+                                            }}
+                                          />
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span style={{ fontSize: '12px', color: '#9C8380', fontStyle: 'italic' }}>
+                                        Chưa có ảnh
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{item.ten_danh_muc || '-'}</td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
+                                  <td style={{ padding: '14px 16px', fontSize: '14px', color: '#4B3635' }}>
+                                    {renderProductStatusBadge(item)}
+                                  </td>
+                                  <td style={{ padding: '14px 16px' }}>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                      <button onClick={() => handleEdit(item)} style={{ padding: '6px 12px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Sửa</button>
+                                      <button onClick={() => handleDelete(item.ma_sp)} style={{ padding: '6px 12px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>Xóa</button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })
                           )}
                         </tbody>
                       </table>
@@ -1463,7 +1481,6 @@ function AdminPage({ user, onLogout }) {
                   flexWrap: 'wrap'
                 }}
               >
-                {/* CỘT TRÁI: FORM THÊM / CẬP NHẬT NGƯỜI DÙNG */}
                 <form
                   onSubmit={handleUserSubmit}
                   style={{
@@ -1625,7 +1642,6 @@ function AdminPage({ user, onLogout }) {
                   </div>
                 </form>
 
-                {/* CỘT PHẢI: DANH SÁCH NGƯỜI DÙNG */}
                 <div
                   style={{
                     flex: '1 1 560px',

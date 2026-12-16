@@ -46,7 +46,7 @@ const generateUniqueSku = async (tenSp, excludeMaSp = null) => {
   for (const r of rows) {
     if (excludeMaSp && Number(r.ma_sp) === Number(excludeMaSp)) continue;
     const suffix = String(r.ma_sku || '').slice(prefix.length);
-    if (/^\d+$/.test(suffix)) {
+    if (/^\d+\$/.test(suffix)) {
       usedNumbers.add(Number(suffix));
     }
   }
@@ -96,12 +96,13 @@ router.get('/danhmuc', async (req, res) => {
   }
 });
 
-// Lấy danh sách sản phẩm (JOIN DANHMUC, trả thêm alias stt/ma_sp/so_luong/gia_goc để tương thích UI)
+// Lấy danh sách sản phẩm (kèm hinh_anh, hinh_anh_2, hinh_anh_3)
 router.get('/', async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT sp.ma_sp, sp.ma_sku, sp.ma_dm, dm.ten_dm AS ten_danh_muc,
-              sp.ten_sp, sp.so_luong_ton, sp.gia_ban, sp.hinh_anh,
+              sp.ten_sp, sp.so_luong_ton, sp.gia_ban,
+              sp.hinh_anh, sp.hinh_anh_2, sp.hinh_anh_3,
               sp.mo_ta_chi_tiet, sp.trang_thai, sp.ngay_tao,
               sp.ma_sp AS stt, sp.so_luong_ton AS so_luong, sp.gia_ban AS gia_goc
        FROM SANPHAM sp
@@ -114,12 +115,14 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Thêm sản phẩm mới
+// Thêm sản phẩm mới (tối đa 3 ảnh)
 router.post('/', async (req, res) => {
   const formattedTenSp = formatTitleCase(req.body.ten_sp);
   const giaBan = Number(req.body.gia_ban ?? req.body.gia_goc);
   const soLuongTon = Number(req.body.so_luong_ton ?? req.body.so_luong ?? 0);
   const hinhAnh = req.body.hinh_anh ? String(req.body.hinh_anh).trim() : null;
+  const hinhAnh2 = req.body.hinh_anh_2 ? String(req.body.hinh_anh_2).trim() : null;
+  const hinhAnh3 = req.body.hinh_anh_3 ? String(req.body.hinh_anh_3).trim() : null;
   const moTaChiTiet = req.body.mo_ta_chi_tiet ? String(req.body.mo_ta_chi_tiet).trim() : null;
   const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
 
@@ -156,9 +159,9 @@ router.post('/', async (req, res) => {
     const maSku = await generateUniqueSku(formattedTenSp);
 
     const [result] = await db.query(
-      `INSERT INTO SANPHAM (ma_sku, ma_dm, ten_sp, so_luong_ton, gia_ban, hinh_anh, mo_ta_chi_tiet, trang_thai)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [maSku, maDm, formattedTenSp, soLuongTon, giaBan, hinhAnh, moTaChiTiet, trangThai]
+      `INSERT INTO SANPHAM (ma_sku, ma_dm, ten_sp, so_luong_ton, gia_ban, hinh_anh, hinh_anh_2, hinh_anh_3, mo_ta_chi_tiet, trang_thai)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [maSku, maDm, formattedTenSp, soLuongTon, giaBan, hinhAnh, hinhAnh2, hinhAnh3, moTaChiTiet, trangThai]
     );
 
     res.status(201).json({
@@ -179,6 +182,8 @@ router.put('/:id', async (req, res) => {
   const giaBan = Number(req.body.gia_ban ?? req.body.gia_goc);
   const soLuongTon = Number(req.body.so_luong_ton ?? req.body.so_luong ?? 0);
   const hinhAnh = req.body.hinh_anh ? String(req.body.hinh_anh).trim() : null;
+  const hinhAnh2 = req.body.hinh_anh_2 ? String(req.body.hinh_anh_2).trim() : null;
+  const hinhAnh3 = req.body.hinh_anh_3 ? String(req.body.hinh_anh_3).trim() : null;
   const moTaChiTiet = req.body.mo_ta_chi_tiet ? String(req.body.mo_ta_chi_tiet).trim() : null;
   const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
 
@@ -232,9 +237,9 @@ router.put('/:id', async (req, res) => {
     await db.query(
       `UPDATE SANPHAM
        SET ma_sku = ?, ma_dm = ?, ten_sp = ?, so_luong_ton = ?, gia_ban = ?,
-           hinh_anh = ?, mo_ta_chi_tiet = ?, trang_thai = ?
+           hinh_anh = ?, hinh_anh_2 = ?, hinh_anh_3 = ?, mo_ta_chi_tiet = ?, trang_thai = ?
        WHERE ma_sp = ?`,
-      [maSku, maDm, formattedTenSp, soLuongTon, giaBan, hinhAnh, moTaChiTiet, trangThai, id]
+      [maSku, maDm, formattedTenSp, soLuongTon, giaBan, hinhAnh, hinhAnh2, hinhAnh3, moTaChiTiet, trangThai, id]
     );
 
     res.json({ success: true, message: 'Cập nhật sản phẩm thành công!', ma_sku: maSku });

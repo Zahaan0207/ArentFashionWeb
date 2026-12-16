@@ -16,6 +16,7 @@ import catDoveImg from '../assets/figma/cat-dove.png';
 
 const DRESS_CATEGORIES = ['Tất cả', 'Đầm dạ hội dài', 'Đầm xẻ tà', 'Đầm công chúa', 'Áo choàng lông thú'];
 const ACCESSORY_CATEGORIES = ['Cài tóc', 'Dây chuyền', 'Bông tai', 'Giày'];
+const SIZE_OPTIONS = ['S', 'M', 'L'];
 const PHONE_REGEX = /^0\d{9}$/;
 
 function UserShop({ user, onLogout }) {
@@ -31,12 +32,12 @@ function UserShop({ user, onLogout }) {
   const [showCartModal, setShowCartModal] = useState(false);
   const [cartItems, setCartItems] = useState([]);
 
-  // State trang chi tiết sản phẩm
+  // Trang chi tiết sản phẩm + gallery 3 ảnh
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [activeDetailImage, setActiveDetailImage] = useState('');
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState('S');
   const [showSizeGuide, setShowSizeGuide] = useState(false);
-  const [showOrderFormModal, setShowOrderFormModal] = useState(false);
+  const [showBuyNowModal, setShowBuyNowModal] = useState(false);
 
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState(user?.fullName || user?.username || '');
@@ -76,36 +77,45 @@ function UserShop({ user, onLogout }) {
       item.ten_danh_muc?.toLowerCase().includes(keyword) ||
       item.mo_ta_chi_tiet?.toLowerCase().includes(keyword);
 
+    const catName = String(item.ten_danh_muc || '').toLowerCase();
     const matchCategory =
-      selectedCategory === 'Tất cả' ||
-      String(item.ten_danh_muc || '').toLowerCase() === selectedCategory.toLowerCase() ||
-      item.ten_sp?.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-      item.mo_ta_chi_tiet?.toLowerCase().includes(selectedCategory.toLowerCase());
+      selectedCategory === 'Tất cả'
+        ? true
+        : selectedCategory === 'Trang phục'
+          ? ['đầm dạ hội dài', 'đầm xẻ tà', 'đầm công chúa', 'áo choàng lông thú'].includes(catName)
+          : catName === selectedCategory.toLowerCase();
 
     return matchKeyword && matchCategory;
   });
 
-  const handleOpenProductDetail = (item) => {
+  const handleSelectCategory = (cat) => {
+    setSelectedProduct(null);
+    setSelectedCategory(cat);
+    setOpenDropdown(null);
+    setTimeout(() => {
+      featuredRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
+
+  const openProductDetail = (item) => {
     setSelectedProduct(item);
-    setActiveDetailImage(item.hinh_anh || sampleDressImg);
+    setActiveImageIndex(0);
     setSelectedSize('S');
     setQuantity(1);
     setShowSizeGuide(false);
-    setShowOrderFormModal(false);
+    setShowBuyNowModal(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSelectCategory = (cat) => {
-    setSelectedCategory(cat);
-    setOpenDropdown(null);
-    if (selectedProduct) {
-      setSelectedProduct(null);
-      setTimeout(() => {
-        featuredRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
-    } else {
-      featuredRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+  // Lấy đủ 3 ảnh của sản phẩm (nếu ảnh 2 hoặc 3 chưa có thì dùng ảnh 1 để luôn hiển thị đủ 3 khung)
+  const getProductGallery = (item) => {
+    if (!item) return [];
+    const primary = item.hinh_anh || sampleDressImg;
+    return [
+      primary,
+      item.hinh_anh_2 || primary,
+      item.hinh_anh_3 || primary
+    ];
   };
 
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -126,7 +136,9 @@ function UserShop({ user, onLogout }) {
   const handleUpdateCartQty = (maSp, size, delta) => {
     setCartItems((prev) =>
       prev
-        .map((c) => (c.ma_sp === maSp && c.size === size ? { ...c, quantity: c.quantity + delta } : c))
+        .map((c) =>
+          c.ma_sp === maSp && c.size === size ? { ...c, quantity: c.quantity + delta } : c
+        )
         .filter((c) => c.quantity > 0)
     );
   };
@@ -160,7 +172,7 @@ function UserShop({ user, onLogout }) {
         dia_chi_giao: shippingAddress.trim(),
         phuong_thuc_tt: 'COD',
         phi_van_chuyen: 0,
-        ghi_chu: noteWithSize || null,
+        ghi_chu: noteWithSize,
         items: [
           {
             ma_sp: selectedProduct.ma_sp,
@@ -172,10 +184,9 @@ function UserShop({ user, onLogout }) {
       if (res.data.success) {
         const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_ban) * quantity;
         alert(
-          `Đặt lịch thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}" - Size ${selectedSize}, ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm liên hệ với bạn!`
+          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}" - Size ${selectedSize}, ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm giao hàng cho bạn!`
         );
-        setShowOrderFormModal(false);
-        setSelectedProduct(null);
+        setShowBuyNowModal(false);
         setQuantity(1);
         setOrderNote('');
         fetchProducts();
@@ -192,10 +203,8 @@ function UserShop({ user, onLogout }) {
     if (cartItems.length === 0 || submittingOrder) return;
     if (!validateOrderForm()) return;
 
-    const sizeSummary = cartItems
-      .map((item) => `${item.ten_sp} (Size ${item.size || 'S'} x${item.quantity})`)
-      .join(', ');
-    const combinedNote = [sizeSummary, orderNote.trim()].filter(Boolean).join(' | ');
+    const sizeSummary = cartItems.map((c) => `${c.ten_sp} (Size ${c.size || 'S'})`).join(', ');
+    const fullNote = [sizeSummary, orderNote.trim()].filter(Boolean).join(' | ');
 
     setSubmittingOrder(true);
     try {
@@ -207,7 +216,7 @@ function UserShop({ user, onLogout }) {
         dia_chi_giao: shippingAddress.trim(),
         phuong_thuc_tt: 'COD',
         phi_van_chuyen: 0,
-        ghi_chu: combinedNote || null,
+        ghi_chu: fullNote,
         items: cartItems.map((item) => ({
           ma_sp: item.ma_sp,
           so_luong: item.quantity
@@ -261,12 +270,9 @@ function UserShop({ user, onLogout }) {
     gap: '2px'
   };
 
-  const detailThumbnails = selectedProduct
-    ? [
-        selectedProduct.hinh_anh || sampleDressImg,
-        selectedProduct.hinh_anh_phu || selectedProduct.hinh_anh || sampleDressImg
-      ]
-    : [];
+  const gallery = getProductGallery(selectedProduct);
+  const mainImageSrc = gallery[activeImageIndex] || gallery[0];
+  const thumbnailIndices = [0, 1, 2].filter((idx) => idx !== activeImageIndex);
 
   return (
     <div
@@ -348,11 +354,9 @@ function UserShop({ user, onLogout }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setOpenDropdown(null);
                       setSelectedProduct(null);
-                      setTimeout(() => {
-                        featuredRef.current?.scrollIntoView({ behavior: 'smooth' });
-                      }, 60);
+                      setOpenDropdown(null);
+                      setTimeout(() => featuredRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
                     }}
                     style={{
                       background: 'none',
@@ -474,8 +478,8 @@ function UserShop({ user, onLogout }) {
               className="arent-nav-search"
               value={searchTerm}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
                 if (selectedProduct) setSelectedProduct(null);
+                setSearchTerm(e.target.value);
               }}
               placeholder="Tình yêu muốn kiếm gì ?"
               style={{
@@ -580,78 +584,96 @@ function UserShop({ user, onLogout }) {
         </div>
       </header>
 
-      {/* NẾU ĐÃ CLICK VÀO SẢN PHẨM -> HIỂN THỊ TRANG CHI TIẾT SẢN PHẨM */}
+      {/* TRANG CHI TIẾT SẢN PHẨM (3 ẢNH BÊN TRÁI: 2 ẢNH NHỎ DỌC + 1 ẢNH PHÓNG TO CHÍNH) */}
       {selectedProduct ? (
         <main
           style={{
             width: '100%',
-            maxWidth: '1240px',
+            maxWidth: '1160px',
             margin: '0 auto',
-            padding: '28px 32px 64px 32px',
-            flex: 1,
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            color: '#1F1716'
+            padding: '28px 32px 72px 32px',
+            flex: 1
           }}
         >
-          {/* Nút quay lại */}
-          <div style={{ marginBottom: '22px' }}>
-            <button
-              type="button"
-              onClick={() => setSelectedProduct(null)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#735754',
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                padding: 0,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontFamily: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif'
-              }}
-            >
-              ← Quay lại danh sách sản phẩm
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedProduct(null)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#5C4341',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              padding: '4px 0',
+              marginBottom: '22px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <span>←</span>
+            <span>Quay lại danh sách sản phẩm</span>
+          </button>
 
-          {/* Bố cục 3 cột giống thiết kế: Cột ảnh nhỏ trái - Ảnh chính giữa - Thông tin phải */}
           <div
             style={{
               display: 'flex',
-              flexWrap: 'wrap',
-              gap: '34px',
-              alignItems: 'flex-start'
+              gap: '48px',
+              alignItems: 'flex-start',
+              flexWrap: 'wrap'
             }}
           >
-            {/* Cột 1: 2 ảnh nhỏ bên trái */}
+            {/* BÊN TRÁI: 3 HÌNH (2 HÌNH THU NHỎ XẾP DỌC BÊN TRÁI + 1 HÌNH LỚN PHÓNG TO) */}
             <div
               style={{
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '36px',
-                flex: '0 0 auto'
+                gap: '16px',
+                alignItems: 'flex-start',
+                flex: '1 1 520px',
+                maxWidth: '580px'
               }}
             >
-              {detailThumbnails.map((imgSrc, idx) => {
-                const isSelectedThumb = activeDetailImage === imgSrc;
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => setActiveDetailImage(imgSrc)}
+              {/* CỘT 2 ẢNH NHỎ PHÍA BÊN TRÁI */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '16px',
+                  width: '115px',
+                  flexShrink: 0
+                }}
+              >
+                {thumbnailIndices.map((imgIdx) => (
+                  <button
+                    key={imgIdx}
+                    type="button"
+                    onClick={() => setActiveImageIndex(imgIdx)}
+                    title={`Bấm để phóng to ảnh ${imgIdx + 1}`}
                     style={{
-                      width: '108px',
-                      height: '164px',
-                      border: isSelectedThumb ? '2px solid #8A6562' : '1px solid #8C7B78',
+                      padding: 0,
+                      border: '2px solid transparent',
+                      borderRadius: '4px',
+                      overflow: 'hidden',
                       backgroundColor: '#FAF5F0',
                       cursor: 'pointer',
-                      overflow: 'hidden'
+                      width: '115px',
+                      aspectRatio: '3 / 4',
+                      boxShadow: '0 2px 8px rgba(75, 54, 53, 0.1)',
+                      transition: 'transform 0.15s ease, border-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = '#AF8383';
+                      e.currentTarget.style.transform = 'scale(1.02)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = 'transparent';
+                      e.currentTarget.style.transform = 'scale(1)';
                     }}
                   >
                     <img
-                      src={imgSrc}
-                      alt={`${selectedProduct.ten_sp} ${idx + 1}`}
+                      src={gallery[imgIdx]}
+                      alt={`${selectedProduct.ten_sp} - Ảnh ${imgIdx + 1}`}
                       onError={(e) => {
                         if (e.currentTarget.src !== sampleDressImg) {
                           e.currentTarget.src = sampleDressImg;
@@ -664,75 +686,58 @@ function UserShop({ user, onLogout }) {
                         display: 'block'
                       }}
                     />
-                  </div>
-                );
-              })}
-            </div>
+                  </button>
+                ))}
+              </div>
 
-            {/* Cột 2: Ảnh lớn ở giữa */}
-            <div
-              style={{
-                flex: '0 1 390px',
-                width: '100%',
-                maxWidth: '390px',
-                aspectRatio: '3 / 4.2',
-                border: '1px solid #8C7B78',
-                backgroundColor: '#FAF5F0',
-                overflow: 'hidden',
-                position: 'relative'
-              }}
-            >
-              <img
-                src={activeDetailImage || selectedProduct.hinh_anh || sampleDressImg}
-                alt={selectedProduct.ten_sp}
-                onError={(e) => {
-                  if (e.currentTarget.src !== sampleDressImg) {
-                    e.currentTarget.src = sampleDressImg;
-                  }
-                }}
+              {/* KHUNG ẢNH PHÓNG TO CHÍNH (MẶC ĐỊNH LÀ ẢNH 1) */}
+              <div
                 style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  display: 'block'
+                  flex: 1,
+                  aspectRatio: '3 / 4',
+                  backgroundColor: '#FAF5F0',
+                  borderRadius: '4px',
+                  overflow: 'hidden',
+                  boxShadow: '0 6px 18px rgba(75, 54, 53, 0.12)',
+                  position: 'relative'
                 }}
-              />
-              {Number(selectedProduct.trang_thai) === 0 && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: '12px',
-                    right: '12px',
-                    backgroundColor: 'rgba(197, 48, 48, 0.92)',
-                    color: '#FFFFFF',
-                    padding: '4px 10px',
-                    fontSize: '12px',
-                    fontWeight: '700',
-                    fontFamily: 'Segoe UI, sans-serif'
+              >
+                <img
+                  src={mainImageSrc}
+                  alt={`${selectedProduct.ten_sp} - Ảnh ${activeImageIndex + 1}`}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== sampleDressImg) {
+                      e.currentTarget.src = sampleDressImg;
+                    }
                   }}
-                >
-                  Ngừng bán
-                </span>
-              )}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    display: 'block'
+                  }}
+                />
+              </div>
             </div>
 
-            {/* Cột 3: Thông tin chi tiết bên phải */}
+            {/* BÊN PHẢI: THÔNG TIN SẢN PHẨM & CHỌN SIZE / SỐ LƯỢNG / MUA */}
             <div
               style={{
                 flex: '1 1 360px',
-                paddingLeft: '8px',
-                maxWidth: '540px'
+                maxWidth: '460px',
+                paddingTop: '6px'
               }}
             >
               <h1
                 style={{
-                  margin: '4px 0 8px 0',
-                  fontSize: 'clamp(24px, 2.8vw, 31px)',
+                  margin: '0 0 12px 0',
+                  fontFamily: "'Cormorant Garamond', Georgia, serif",
+                  fontSize: 'clamp(28px, 3.2vw, 38px)',
                   fontWeight: '700',
+                  color: '#2B1E1D',
                   textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                  color: '#1A1414',
-                  lineHeight: 1.25
+                  letterSpacing: '0.8px',
+                  lineHeight: 1.2
                 }}
               >
                 {selectedProduct.ten_sp}
@@ -740,72 +745,69 @@ function UserShop({ user, onLogout }) {
 
               <p
                 style={{
-                  margin: '0 0 28px 0',
-                  fontSize: '15px',
-                  color: '#5C5251',
-                  fontFamily: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif',
-                  lineHeight: 1.5
+                  margin: '0 0 22px 0',
+                  fontSize: '14.5px',
+                  color: '#5C4341',
+                  lineHeight: 1.55
                 }}
               >
-                {selectedProduct.mo_ta_chi_tiet || 'Với thiết kế dáng dài sang trọng, tôn dáng chuẩn dạ hội'}
+                {selectedProduct.mo_ta_chi_tiet || 'Thiết kế ôm sát tôn dáng, đính kết thủ công sang trọng.'}
               </p>
 
-              <div style={{ fontSize: '19px', marginBottom: '14px', color: '#1F1716' }}>
-                <span>Mã Số: </span>
-                <span style={{ fontFamily: 'Segoe UI, sans-serif', fontSize: '17px' }}>
-                  {selectedProduct.ma_sku}
+              <div style={{ fontSize: '15px', color: '#2B1E1D', marginBottom: '12px' }}>
+                <strong>Mã Số:</strong> {selectedProduct.ma_sku}
+              </div>
+
+              <div style={{ fontSize: '16px', color: '#2B1E1D', marginBottom: '22px' }}>
+                <strong>Giá:</strong>{' '}
+                <span style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: '20px', fontWeight: '700' }}>
+                  {Number(selectedProduct.gia_ban).toLocaleString('vi-VN')} VND
                 </span>
               </div>
 
-              <div style={{ fontSize: '19px', marginBottom: '16px', color: '#1F1716' }}>
-                <span>Giá: </span>
-                <span>{Number(selectedProduct.gia_ban).toLocaleString('vi-VN')} VND</span>
-              </div>
-
-              {/* Chọn size trái tim S - M - L */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '18px' }}>
-                <span style={{ fontSize: '19px' }}>Chọn size:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
-                  {['S', 'M', 'L'].map((size) => {
-                    const isActive = selectedSize === size;
+              {/* CHỌN SIZE (ICON TRÁI TIM S, M, L) */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+                <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Chọn size:</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  {SIZE_OPTIONS.map((sz) => {
+                    const isSelected = selectedSize === sz;
                     return (
                       <button
-                        key={size}
+                        key={sz}
                         type="button"
-                        onClick={() => setSelectedSize(size)}
+                        onClick={() => setSelectedSize(sz)}
                         style={{
                           background: 'none',
                           border: 'none',
                           padding: 0,
                           cursor: 'pointer',
                           position: 'relative',
-                          width: '34px',
-                          height: '32px',
+                          width: '32px',
+                          height: '30px',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center'
                         }}
+                        title={`Size ${sz}`}
                       >
-                        <svg
-                          width="34"
-                          height="32"
-                          viewBox="0 0 24 24"
-                          fill={isActive ? '#D8CBC7' : '#FFFFFF'}
-                          stroke="#1F1716"
-                          strokeWidth="1.4"
-                        >
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                        <svg width="30" height="28" viewBox="0 0 24 24">
+                          <path
+                            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                            fill={isSelected ? '#D8A7A7' : 'none'}
+                            stroke="#3B2827"
+                            strokeWidth="1.6"
+                          />
                         </svg>
                         <span
                           style={{
                             position: 'absolute',
-                            fontSize: '13px',
-                            fontWeight: isActive ? '700' : '500',
-                            color: '#1F1716',
-                            paddingBottom: '2px'
+                            fontSize: '11px',
+                            fontWeight: '700',
+                            color: '#2B1E1D',
+                            marginTop: '-2px'
                           }}
                         >
-                          {size}
+                          {sz}
                         </span>
                       </button>
                     );
@@ -813,7 +815,7 @@ function UserShop({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* Hướng dẫn chọn size */}
+              {/* HƯỚNG DẪN CHỌN SIZE */}
               <div style={{ marginBottom: '20px' }}>
                 <button
                   type="button"
@@ -825,20 +827,23 @@ function UserShop({ user, onLogout }) {
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '10px',
-                    fontSize: '16px',
-                    color: '#1F1716',
-                    fontFamily: "'Cormorant Garamond', Georgia, serif"
+                    gap: '8px',
+                    fontSize: '14px',
+                    color: '#3B2827',
+                    fontWeight: '600'
                   }}
                 >
-                  <svg width="26" height="14" viewBox="0 0 32 16" fill="none" stroke="#1F1716" strokeWidth="1.2">
-                    <rect x="1" y="1" width="30" height="14" />
-                    <line x1="6" y1="1" x2="6" y2="6" />
-                    <line x1="11" y1="1" x2="11" y2="5" />
-                    <line x1="16" y1="1" x2="16" y2="7" />
-                    <line x1="21" y1="1" x2="21" y2="5" />
-                    <line x1="26" y1="1" x2="26" y2="6" />
-                  </svg>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      padding: '1px 6px',
+                      border: '1px solid #5C4341',
+                      borderRadius: '3px',
+                      fontSize: '11px'
+                    }}
+                  >
+                    📏
+                  </span>
                   <span>Hướng dẫn chọn size</span>
                 </button>
 
@@ -846,78 +851,65 @@ function UserShop({ user, onLogout }) {
                   <div
                     style={{
                       marginTop: '10px',
-                      padding: '12px 14px',
+                      padding: '10px 14px',
                       backgroundColor: '#FFFDFC',
                       border: '1px solid #DFC9C5',
                       borderRadius: '10px',
-                      fontSize: '13px',
-                      fontFamily: 'Segoe UI, sans-serif',
-                      color: '#4B3635',
+                      fontSize: '12.5px',
+                      color: '#5C4341',
                       lineHeight: 1.6
                     }}
                   >
-                    <div><strong>Size S:</strong> Ngực 82–85cm | Eo 64–67cm | Mông 88–91cm</div>
-                    <div><strong>Size M:</strong> Ngực 86–89cm | Eo 68–71cm | Mông 92–95cm</div>
-                    <div><strong>Size L:</strong> Ngực 90–93cm | Eo 72–75cm | Mông 96–99cm</div>
+                    <div><strong>Size S:</strong> Ngực 82–86 cm • Eo 62–66 cm • Mông 86–90 cm</div>
+                    <div><strong>Size M:</strong> Ngực 86–90 cm • Eo 66–70 cm • Mông 90–94 cm</div>
+                    <div><strong>Size L:</strong> Ngực 90–94 cm • Eo 70–74 cm • Mông 94–98 cm</div>
                   </div>
                 )}
               </div>
 
-              {/* Số lượng */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '26px' }}>
-                <span style={{ fontSize: '19px' }}>Số lượng:</span>
+              {/* SỐ LƯỢNG */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '32px' }}>
+                <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Số lượng:</span>
                 <div
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    border: '1px solid #C8B5B2',
-                    borderRadius: '999px',
                     backgroundColor: '#FFFFFF',
-                    height: '36px',
-                    overflow: 'hidden'
+                    border: '1px solid #DFC9C5',
+                    borderRadius: '999px',
+                    padding: '4px 14px',
+                    gap: '18px'
                   }}
                 >
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => (q > 1 ? q - 1 : 1))}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     style={{
-                      width: '42px',
-                      height: '100%',
+                      background: 'none',
                       border: 'none',
-                      background: 'transparent',
-                      fontSize: '18px',
-                      cursor: 'pointer',
-                      color: '#1F1716'
-                    }}
-                  >
-                    −
-                  </button>
-                  <span
-                    style={{
-                      minWidth: '42px',
-                      height: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderLeft: '1px solid #C8B5B2',
-                      borderRight: '1px solid #C8B5B2',
                       fontSize: '16px',
-                      fontFamily: 'Segoe UI, sans-serif'
+                      fontWeight: '700',
+                      color: '#4B3635',
+                      cursor: 'pointer',
+                      padding: '2px 4px'
                     }}
                   >
+                    -
+                  </button>
+                  <span style={{ fontSize: '14px', fontWeight: '700', minWidth: '16px', textAlign: 'center' }}>
                     {quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => q + 1)}
                     style={{
-                      width: '42px',
-                      height: '100%',
+                      background: 'none',
                       border: 'none',
-                      background: 'transparent',
-                      fontSize: '18px',
+                      fontSize: '16px',
+                      fontWeight: '700',
+                      color: '#4B3635',
                       cursor: 'pointer',
-                      color: '#1F1716'
+                      padding: '2px 4px'
                     }}
                   >
                     +
@@ -925,26 +917,25 @@ function UserShop({ user, onLogout }) {
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid #E5D5D2', marginBottom: '26px', width: '100%' }} />
-
-              {/* 2 nút hành động giống ảnh mẫu */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '286px' }}>
+              {/* 2 NÚT HÀNH ĐỘNG: THÊM VÀO GIỎ HÀNG & MUA NGAY */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '340px' }}>
                 <button
                   type="button"
                   disabled={Number(selectedProduct.trang_thai) === 0}
                   onClick={() => {
                     handleAddToCart(selectedProduct, quantity, selectedSize);
-                    alert(`Đã thêm "${selectedProduct.ten_sp}" (Size ${selectedSize} × ${quantity}) vào giỏ hàng!`);
+                    alert(`Đã thêm ${quantity}x "${selectedProduct.ten_sp}" (Size ${selectedSize}) vào giỏ hàng!`);
                   }}
                   style={{
                     width: '100%',
-                    height: '44px',
-                    borderRadius: '999px',
-                    border: '1px solid #C8B5B2',
+                    padding: '13px 20px',
                     backgroundColor: '#FFFFFF',
-                    color: '#1F1716',
-                    fontSize: '17px',
+                    color: '#2B1E1D',
+                    border: '1px solid #C8B4B0',
+                    borderRadius: '999px',
                     fontFamily: "'Cormorant Garamond', Georgia, serif",
+                    fontSize: '17px',
+                    fontWeight: '700',
                     cursor: Number(selectedProduct.trang_thai) === 0 ? 'not-allowed' : 'pointer'
                   }}
                 >
@@ -954,17 +945,17 @@ function UserShop({ user, onLogout }) {
                 <button
                   type="button"
                   disabled={Number(selectedProduct.trang_thai) === 0}
-                  onClick={() => setShowOrderFormModal(true)}
+                  onClick={() => setShowBuyNowModal(true)}
                   style={{
                     width: '100%',
-                    height: '44px',
-                    borderRadius: '999px',
+                    padding: '13px 20px',
+                    backgroundColor: Number(selectedProduct.trang_thai) === 0 ? '#D6C6C4' : '#D5C5BE',
+                    color: '#2B1E1D',
                     border: 'none',
-                    backgroundColor: Number(selectedProduct.trang_thai) === 0 ? '#E2D8D5' : '#D8CBC7',
-                    color: '#5C4B48',
-                    fontSize: '17px',
-                    fontWeight: '600',
+                    borderRadius: '999px',
                     fontFamily: "'Cormorant Garamond', Georgia, serif",
+                    fontSize: '17px',
+                    fontWeight: '700',
                     cursor: Number(selectedProduct.trang_thai) === 0 ? 'not-allowed' : 'pointer'
                   }}
                 >
@@ -1275,7 +1266,7 @@ function UserShop({ user, onLogout }) {
                     <article
                       key={item.ma_sp}
                       className="arent-product-card"
-                      onClick={() => handleOpenProductDetail(item)}
+                      onClick={() => openProductDetail(item)}
                     >
                       <div>
                         <div
@@ -1360,13 +1351,13 @@ function UserShop({ user, onLogout }) {
       <footer
         ref={footerRef}
         style={{
-          backgroundColor: selectedProduct ? '#AF8383' : '#D6C5BE',
+          backgroundColor: '#D6C5BE',
           minHeight: '64px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           padding: '16px 24px',
-          color: selectedProduct ? '#FFFFFF' : '#5C4341',
+          color: '#5C4341',
           fontSize: '13px',
           fontWeight: '600'
         }}
@@ -1374,8 +1365,8 @@ function UserShop({ user, onLogout }) {
         <span>Arent Fashion • Cửa hàng thời trang & phụ kiện cao cấp</span>
       </footer>
 
-      {/* MODAL NHẬP THÔNG TIN KHI BẤM "ĐẶT LỊCH NGAY" */}
-      {selectedProduct && showOrderFormModal && (
+      {/* MODAL XÁC NHẬN ĐẶT MUA NGAY */}
+      {selectedProduct && showBuyNowModal && (
         <div
           style={{
             position: 'fixed',
@@ -1387,7 +1378,7 @@ function UserShop({ user, onLogout }) {
             padding: '16px',
             zIndex: 80
           }}
-          onClick={() => setShowOrderFormModal(false)}
+          onClick={() => setShowBuyNowModal(false)}
         >
           <div
             style={{
@@ -1402,23 +1393,23 @@ function UserShop({ user, onLogout }) {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: '0 0 6px 0', color: '#733A3E', fontSize: '21px', fontFamily: "'Playfair Display', Georgia, serif" }}>
-              Đặt lịch / Đặt mua sản phẩm
+              Xác nhận đặt mua
             </h3>
             <p style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#4B3635' }}>
-              <strong>{selectedProduct.ten_sp}</strong> ({selectedProduct.ma_sku}) • Size <strong>{selectedSize}</strong> • SL: <strong>{quantity}</strong>
+              <strong>{selectedProduct.ten_sp}</strong> • Size: <strong>{selectedSize}</strong> • SL: <strong>{quantity}</strong>
             </p>
 
             <form onSubmit={handlePurchaseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Họ và tên *
+                  Họ và tên người nhận *
                 </label>
                 <input
                   type="text"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Nhập họ tên"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
                 />
               </div>
 
@@ -1433,20 +1424,20 @@ function UserShop({ user, onLogout }) {
                   placeholder="090..."
                   maxLength={10}
                   inputMode="numeric"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div>
                 <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Địa chỉ giao hàng / nhận đồ *
+                  Địa chỉ giao hàng *
                 </label>
                 <input
                   type="text"
                   value={shippingAddress}
                   onChange={(e) => setShippingAddress(e.target.value)}
                   placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px' }}
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
                 />
               </div>
 
@@ -1458,8 +1449,8 @@ function UserShop({ user, onLogout }) {
                   type="text"
                   value={orderNote}
                   onChange={(e) => setOrderNote(e.target.value)}
-                  placeholder="VD: Ngày cần nhận váy, số đo..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px' }}
+                  placeholder="VD: Giao giờ hành chính, gọi trước khi giao..."
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
                 />
               </div>
 
@@ -1473,7 +1464,7 @@ function UserShop({ user, onLogout }) {
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
                 <button
                   type="button"
-                  onClick={() => setShowOrderFormModal(false)}
+                  onClick={() => setShowBuyNowModal(false)}
                   style={{ padding: '9px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}
                 >
                   Hủy
@@ -1491,7 +1482,7 @@ function UserShop({ user, onLogout }) {
                     fontWeight: '700'
                   }}
                 >
-                  {submittingOrder ? 'Đang xác nhận...' : 'Mua ngay'}
+                  {submittingOrder ? 'Đang đặt...' : 'Xác nhận đặt mua'}
                 </button>
               </div>
             </form>
@@ -1594,7 +1585,7 @@ function UserShop({ user, onLogout }) {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Họ và tên người nhận *"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
                 <input
                   type="tel"
@@ -1603,21 +1594,21 @@ function UserShop({ user, onLogout }) {
                   placeholder="Số điện thoại *"
                   maxLength={10}
                   inputMode="numeric"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
                 <input
                   type="text"
                   value={shippingAddress}
                   onChange={(e) => setShippingAddress(e.target.value)}
                   placeholder="Địa chỉ giao hàng *"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
                 <input
                   type="text"
                   value={orderNote}
                   onChange={(e) => setOrderNote(e.target.value)}
                   placeholder="Ghi chú đơn hàng (tùy chọn)"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
