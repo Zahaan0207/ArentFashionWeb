@@ -42,7 +42,7 @@ function Signup({ onSignupSuccess, onSwitchToLogin }) {
       return setErrorMsg('Mật khẩu nhập lại chưa khớp!');
     }
     if (!PHONE_REGEX.test(cleanPhone)) {
-      return setErrorMsg('Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0!');
+  return setErrorMsg('Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!');
     }
 
     setIsSubmitting(true);

@@ -29,6 +29,7 @@ const ALL_ACCESSORY_MATCHES = [
 ];
 const JEWELRY_MATCHES = ['trang sức', 'dây chuyền', 'bông tai', 'lắc'];
 const SIZE_OPTIONS = ['S', 'M', 'L'];
+const SHOE_SIZE_OPTIONS = ['35', '36', '37', '38', '39'];
 const PHONE_REGEX = /^0\d{9}$/;
 
 function UserShop({ user, onLogout }) {
@@ -112,10 +113,13 @@ function UserShop({ user, onLogout }) {
     }, 40);
   };
 
+  const isShoeProduct = (item) =>
+    String(item?.ten_danh_muc || '').trim().toLowerCase() === 'giày';
+
   const openProductDetail = (item) => {
     setSelectedProduct(item);
     setActiveImageIndex(0);
-    setSelectedSize('S');
+    setSelectedSize(isShoeProduct(item) ? '35' : 'S');
     setQuantity(1);
     setShowSizeGuide(false);
     setShowBuyNowModal(false);
@@ -780,11 +784,11 @@ function UserShop({ user, onLogout }) {
                 </span>
               </div>
 
-              {/* CHỌN SIZE (ICON TRÁI TIM S, M, L) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              {/* CHỌN SIZE (GIÀY: 35-39, TRANG PHỤC: S, M, L) */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Chọn size:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  {SIZE_OPTIONS.map((sz) => {
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  {(isShoeProduct(selectedProduct) ? SHOE_SIZE_OPTIONS : SIZE_OPTIONS).map((sz) => {
                     const isSelected = selectedSize === sz;
                     return (
                       <button
@@ -797,15 +801,15 @@ function UserShop({ user, onLogout }) {
                           padding: 0,
                           cursor: 'pointer',
                           position: 'relative',
-                          width: '32px',
-                          height: '30px',
+                          width: '34px',
+                          height: '32px',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center'
                         }}
                         title={`Size ${sz}`}
                       >
-                        <svg width="30" height="28" viewBox="0 0 24 24">
+                        <svg width="32" height="30" viewBox="0 0 24 24">
                           <path
                             d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
                             fill={isSelected ? '#D8A7A7' : 'none'}
@@ -816,7 +820,7 @@ function UserShop({ user, onLogout }) {
                         <span
                           style={{
                             position: 'absolute',
-                            fontSize: '11px',
+                            fontSize: sz.length > 1 ? '10px' : '11px',
                             fontWeight: '700',
                             color: '#2B1E1D',
                             marginTop: '-2px'
@@ -875,9 +879,21 @@ function UserShop({ user, onLogout }) {
                       lineHeight: 1.6
                     }}
                   >
-                    <div><strong>Size S:</strong> Ngực 82–86 cm • Eo 62–66 cm • Mông 86–90 cm</div>
-                    <div><strong>Size M:</strong> Ngực 86–90 cm • Eo 66–70 cm • Mông 90–94 cm</div>
-                    <div><strong>Size L:</strong> Ngực 90–94 cm • Eo 70–74 cm • Mông 94–98 cm</div>
+                    {isShoeProduct(selectedProduct) ? (
+                      <>
+                        <div><strong>Size 35:</strong> Chiều dài chân 22.0 – 22.5 cm</div>
+                        <div><strong>Size 36:</strong> Chiều dài chân 22.5 – 23.0 cm</div>
+                        <div><strong>Size 37:</strong> Chiều dài chân 23.0 – 23.5 cm</div>
+                        <div><strong>Size 38:</strong> Chiều dài chân 23.5 – 24.0 cm</div>
+                        <div><strong>Size 39:</strong> Chiều dài chân 24.0 – 24.5 cm</div>
+                      </>
+                    ) : (
+                      <>
+                        <div><strong>Size S:</strong> Ngực 82–86 cm • Eo 62–66 cm • Mông 86–90 cm</div>
+                        <div><strong>Size M:</strong> Ngực 86–90 cm • Eo 66–70 cm • Mông 90–94 cm</div>
+                        <div><strong>Size L:</strong> Ngực 90–94 cm • Eo 70–74 cm • Mông 94–98 cm</div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

@@ -31,10 +31,13 @@ const ORDER_STATUS_OPTIONS = [
 const PAYMENT_METHODS = ['COD', 'Chuyển khoản', 'Ví MoMo'];
 
 const DEFAULT_CATEGORIES = [
+  'Vương miện',
+  'Trang phục',
+  'Trang sức',
   'Cài tóc',
-  'Dây chuyền',
-  'Bông tai',
-  'Giày'
+  'Ví cầm tay',
+  'Giày',
+  'Phụ kiện'
 ];
 
 const MAX_IMAGE_SIZE_BYTES = 1.5 * 1024 * 1024;
