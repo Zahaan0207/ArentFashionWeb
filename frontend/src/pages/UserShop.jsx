@@ -1245,9 +1245,9 @@ function UserShop({ user, onLogout }) {
           <section
             style={{
               width: '100%',
-              maxWidth: '1320px',
+              maxWidth: '1400px',
               margin: '0 auto',
-              padding: '12px 28px 34px 28px',
+              padding: '10px 20px 34px 20px',
               boxSizing: 'border-box'
             }}
           >
@@ -1256,7 +1256,7 @@ function UserShop({ user, onLogout }) {
                 onClick={() => handleSelectCategory('Tất cả')}
                 style={{
                   flex: '0 0 auto',
-                  width: 'min(394px, 100%)',
+                  width: 'min(360px, 100%)',
                   cursor: 'pointer'
                 }}
               >
@@ -1276,11 +1276,12 @@ function UserShop({ user, onLogout }) {
                 style={{
                   flex: 1,
                   position: 'relative',
-                  minHeight: '590px',
+                  minHeight: '550px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  padding: '16px 40px 20px 40px',
+                  gap: '12px',
+                  padding: '22px 24px 24px 24px',
                   overflow: 'hidden'
                 }}
               >
@@ -1289,9 +1290,9 @@ function UserShop({ user, onLogout }) {
                   alt=""
                   style={{
                     position: 'absolute',
-                    top: '12px',
-                    left: '4px',
-                    width: 'min(295px, 34%)',
+                    top: '8px',
+                    left: '0',
+                    width: 'min(235px, 26%)',
                     height: 'auto',
                     pointerEvents: 'none',
                     zIndex: 0
@@ -1303,9 +1304,9 @@ function UserShop({ user, onLogout }) {
                   alt=""
                   style={{
                     position: 'absolute',
-                    bottom: '12px',
-                    right: '4px',
-                    width: 'min(295px, 34%)',
+                    bottom: '8px',
+                    right: '0',
+                    width: 'min(235px, 26%)',
                     height: 'auto',
                     pointerEvents: 'none',
                     zIndex: 0
@@ -1320,18 +1321,18 @@ function UserShop({ user, onLogout }) {
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'flex-end',
-                    gap: 'clamp(44px, 8vw, 110px)',
-                    paddingLeft: 'min(130px, 12%)',
-                    paddingRight: 'min(80px, 8%)'
+                    gap: 'clamp(28px, 5vw, 84px)',
+                    paddingLeft: 'min(150px, 16%)',
+                    paddingRight: 'min(48px, 5%)'
                   }}
                 >
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Vương miện')}>
-                    <img src={catCrownImg} alt="Vương miện" style={{ width: '188px', maxWidth: '30vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catCrownImg} alt="Vương miện" style={{ width: 'clamp(124px, 13vw, 176px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">VƯƠNG MIỆN</span>
                   </button>
 
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Trang phục')}>
-                    <img src={catDressImg} alt="Trang phục" style={{ width: '148px', maxWidth: '26vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catDressImg} alt="Trang phục" style={{ width: 'clamp(108px, 11vw, 144px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">TRANG PHỤC</span>
                   </button>
                 </div>
@@ -1344,23 +1345,23 @@ function UserShop({ user, onLogout }) {
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'flex-end',
-                    gap: 'clamp(28px, 6vw, 82px)',
-                    paddingLeft: 'min(60px, 5%)',
-                    paddingRight: 'min(40px, 4%)'
+                    gap: 'clamp(16px, 3vw, 48px)',
+                    paddingLeft: 'min(128px, 14%)',
+                    paddingRight: 'min(128px, 14%)'
                   }}
                 >
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Trang sức')}>
-                    <img src={catJewelryImg} alt="Trang sức" style={{ width: '164px', maxWidth: '26vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catJewelryImg} alt="Trang sức" style={{ width: 'clamp(112px, 11.5vw, 152px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">TRANG SỨC</span>
                   </button>
 
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Cài tóc')}>
-                    <img src={catHairCombImg} alt="Cài tóc" style={{ width: '182px', maxWidth: '28vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catHairCombImg} alt="Cài tóc" style={{ width: 'clamp(124px, 12.5vw, 168px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">CÀI TÓC</span>
                   </button>
 
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Ví cầm tay')}>
-                    <img src={catClutchImg} alt="Ví cầm tay" style={{ width: '146px', maxWidth: '24vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catClutchImg} alt="Ví cầm tay" style={{ width: 'clamp(104px, 10.5vw, 138px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">VÍ CẦM TAY</span>
                   </button>
                 </div>
@@ -1373,17 +1374,18 @@ function UserShop({ user, onLogout }) {
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'flex-end',
-                    gap: 'clamp(44px, 9vw, 120px)',
-                    paddingRight: 'min(90px, 8%)'
+                    gap: 'clamp(28px, 5vw, 88px)',
+                    paddingLeft: 'min(48px, 5%)',
+                    paddingRight: 'min(155px, 17%)'
                   }}
                 >
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Giày')}>
-                    <img src={catShoesImg} alt="Giày" style={{ width: '158px', maxWidth: '27vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catShoesImg} alt="Giày" style={{ width: 'clamp(114px, 11.5vw, 150px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">GIÀY</span>
                   </button>
 
                   <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Phụ kiện')}>
-                    <img src={catFanImg} alt="Phụ kiện" style={{ width: '154px', maxWidth: '27vw', height: 'auto', objectFit: 'contain' }} />
+                    <img src={catFanImg} alt="Phụ kiện" style={{ width: 'clamp(110px, 11vw, 146px)', height: 'auto', objectFit: 'contain' }} />
                     <span className="arent-category-label">PHỤ KIỆN</span>
                   </button>
                 </div>
