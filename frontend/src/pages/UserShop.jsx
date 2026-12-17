@@ -17,17 +17,6 @@ import { CategoryPageView } from './categories';
 
 const DRESS_CATEGORIES = ['Tất cả', 'Trang phục'];
 const ACCESSORY_CATEGORIES = ['Vương miện', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
-const ALL_ACCESSORY_MATCHES = [
-  'vương miện',
-  'trang sức',
-  'dây chuyền',
-  'bông tai',
-  'cài tóc',
-  'ví cầm tay',
-  'giày',
-  'giày phụ kiện',
-  'phụ kiện'
-];
 const JEWELRY_MATCHES = ['trang sức', 'dây chuyền', 'bông tai', 'lắc'];
 const CATEGORY_TABS = ['Tất cả', 'Vương miện', 'Trang phục', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
 const SIZE_OPTIONS = ['S', 'M', 'L'];
@@ -52,7 +41,7 @@ function UserShop({ user, onLogout }) {
   // Trang chi tiết sản phẩm + gallery 3 ảnh
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [selectedSize, setSelectedSize] = useState('S');
+  const [selectedSize, setSelectedSize] = useState('');
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [showBuyNowModal, setShowBuyNowModal] = useState(false);
 
@@ -133,10 +122,15 @@ function UserShop({ user, onLogout }) {
   const isShoeProduct = (item) =>
     String(item?.ten_danh_muc || '').trim().toLowerCase() === 'giày';
 
+  const needsSizeSelection = (item) => {
+    const cat = String(item?.ten_danh_muc || '').trim().toLowerCase();
+    return cat === 'trang phục' || cat === 'giày';
+  };
+
   const openProductDetail = (item) => {
     setSelectedProduct(item);
     setActiveImageIndex(0);
-    setSelectedSize(isShoeProduct(item) ? '35' : 'S');
+    setSelectedSize(isShoeProduct(item) ? '35' : needsSizeSelection(item) ? 'S' : '');
     setQuantity(1);
     setShowSizeGuide(false);
     setShowBuyNowModal(false);
@@ -157,12 +151,14 @@ function UserShop({ user, onLogout }) {
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalCartAmount = cartItems.reduce((sum, item) => sum + Number(item.gia_ban) * item.quantity, 0);
 
-  const handleAddToCart = (item, qty = 1, size = 'S') => {
+  const handleAddToCart = (item, qty = 1, size = '') => {
     setCartItems((prev) => {
-      const existing = prev.find((c) => c.ma_sp === item.ma_sp && c.size === size);
+      const existing = prev.find((c) => c.ma_sp === item.ma_sp && (c.size || '') === size);
       if (existing) {
         return prev.map((c) =>
-          c.ma_sp === item.ma_sp && c.size === size ? { ...c, quantity: c.quantity + qty } : c
+          c.ma_sp === item.ma_sp && (c.size || '') === size
+            ? { ...c, quantity: c.quantity + qty }
+            : c
         );
       }
       return [...prev, { ...item, size, quantity: qty }];
@@ -173,7 +169,9 @@ function UserShop({ user, onLogout }) {
     setCartItems((prev) =>
       prev
         .map((c) =>
-          c.ma_sp === maSp && c.size === size ? { ...c, quantity: c.quantity + delta } : c
+          c.ma_sp === maSp && (c.size || '') === (size || '')
+            ? { ...c, quantity: c.quantity + delta }
+            : c
         )
         .filter((c) => c.quantity > 0)
     );
@@ -196,7 +194,12 @@ function UserShop({ user, onLogout }) {
     if (!selectedProduct || submittingOrder) return;
     if (!validateOrderForm()) return;
 
-    const noteWithSize = [`Size: ${selectedSize}`, orderNote.trim()].filter(Boolean).join(' - ');
+    const noteWithSize = [
+      selectedSize ? `Size: ${selectedSize}` : '',
+      orderNote.trim()
+    ]
+      .filter(Boolean)
+      .join(' - ');
 
     setSubmittingOrder(true);
     try {
@@ -208,7 +211,7 @@ function UserShop({ user, onLogout }) {
         dia_chi_giao: shippingAddress.trim(),
         phuong_thuc_tt: 'COD',
         phi_van_chuyen: 0,
-        ghi_chu: noteWithSize,
+        ghi_chu: noteWithSize || null,
         items: [
           {
             ma_sp: selectedProduct.ma_sp,
@@ -219,8 +222,9 @@ function UserShop({ user, onLogout }) {
 
       if (res.data.success) {
         const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_ban) * quantity;
+        const sizeLabel = selectedSize ? ` - Size ${selectedSize}` : '';
         alert(
-          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}" - Size ${selectedSize}, ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm giao hàng cho bạn!`
+          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}, ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm giao hàng cho bạn!`
         );
         setShowBuyNowModal(false);
         setQuantity(1);
@@ -239,7 +243,9 @@ function UserShop({ user, onLogout }) {
     if (cartItems.length === 0 || submittingOrder) return;
     if (!validateOrderForm()) return;
 
-    const sizeSummary = cartItems.map((c) => `${c.ten_sp} (Size ${c.size || 'S'})`).join(', ');
+    const sizeSummary = cartItems
+      .map((c) => (c.size ? `${c.ten_sp} (Size ${c.size})` : c.ten_sp))
+      .join(', ');
     const fullNote = [sizeSummary, orderNote.trim()].filter(Boolean).join(' | ');
 
     setSubmittingOrder(true);
@@ -280,13 +286,13 @@ function UserShop({ user, onLogout }) {
     background: 'none',
     border: 'none',
     color: '#FFFFFF',
-    fontSize: '17px',
+    fontSize: '15.5px',
     fontWeight: '600',
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
-    padding: '8px 6px',
+    padding: '8px 4px',
     whiteSpace: 'nowrap'
   };
 
@@ -819,9 +825,10 @@ function UserShop({ user, onLogout }) {
         <main
           style={{
             width: '100%',
-            maxWidth: '1160px',
+            maxWidth: '1320px',
             margin: '0 auto',
-            padding: '28px 32px 72px 32px',
+            padding: '28px 28px 72px 28px',
+            boxSizing: 'border-box',
             flex: 1
           }}
         >
@@ -995,119 +1002,123 @@ function UserShop({ user, onLogout }) {
                 </span>
               </div>
 
-              {/* CHỌN SIZE (GIÀY: 35-39, TRANG PHỤC: S, M, L) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Chọn size:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  {(isShoeProduct(selectedProduct) ? SHOE_SIZE_OPTIONS : SIZE_OPTIONS).map((sz) => {
-                    const isSelected = selectedSize === sz;
-                    return (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => setSelectedSize(sz)}
+              {/* CHỌN SIZE (CHỈ HIỆN VỚI TRANG PHỤC & GIÀY) */}
+              {needsSizeSelection(selectedProduct) && (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Chọn size:</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      {(isShoeProduct(selectedProduct) ? SHOE_SIZE_OPTIONS : SIZE_OPTIONS).map((sz) => {
+                        const isSelected = selectedSize === sz;
+                        return (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => setSelectedSize(sz)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              cursor: 'pointer',
+                              position: 'relative',
+                              width: '34px',
+                              height: '32px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                            title={`Size ${sz}`}
+                          >
+                            <svg width="32" height="30" viewBox="0 0 24 24">
+                              <path
+                                d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                                fill={isSelected ? '#D8A7A7' : 'none'}
+                                stroke="#3B2827"
+                                strokeWidth="1.6"
+                              />
+                            </svg>
+                            <span
+                              style={{
+                                position: 'absolute',
+                                fontSize: sz.length > 1 ? '10px' : '11px',
+                                fontWeight: '700',
+                                color: '#2B1E1D',
+                                marginTop: '-2px'
+                              }}
+                            >
+                              {sz}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* HƯỚNG DẪN CHỌN SIZE */}
+                  <div style={{ marginBottom: '20px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowSizeGuide(!showSizeGuide)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '14px',
+                        color: '#3B2827',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <span
                         style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          cursor: 'pointer',
-                          position: 'relative',
-                          width: '34px',
-                          height: '32px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
+                          display: 'inline-block',
+                          padding: '1px 6px',
+                          border: '1px solid #5C4341',
+                          borderRadius: '3px',
+                          fontSize: '11px'
                         }}
-                        title={`Size ${sz}`}
                       >
-                        <svg width="32" height="30" viewBox="0 0 24 24">
-                          <path
-                            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                            fill={isSelected ? '#D8A7A7' : 'none'}
-                            stroke="#3B2827"
-                            strokeWidth="1.6"
-                          />
-                        </svg>
-                        <span
-                          style={{
-                            position: 'absolute',
-                            fontSize: sz.length > 1 ? '10px' : '11px',
-                            fontWeight: '700',
-                            color: '#2B1E1D',
-                            marginTop: '-2px'
-                          }}
-                        >
-                          {sz}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        📏
+                      </span>
+                      <span>Hướng dẫn chọn size</span>
+                    </button>
 
-              {/* HƯỚNG DẪN CHỌN SIZE */}
-              <div style={{ marginBottom: '20px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowSizeGuide(!showSizeGuide)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '14px',
-                    color: '#3B2827',
-                    fontWeight: '600'
-                  }}
-                >
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '1px 6px',
-                      border: '1px solid #5C4341',
-                      borderRadius: '3px',
-                      fontSize: '11px'
-                    }}
-                  >
-                    📏
-                  </span>
-                  <span>Hướng dẫn chọn size</span>
-                </button>
-
-                {showSizeGuide && (
-                  <div
-                    style={{
-                      marginTop: '10px',
-                      padding: '10px 14px',
-                      backgroundColor: '#FFFDFC',
-                      border: '1px solid #DFC9C5',
-                      borderRadius: '10px',
-                      fontSize: '12.5px',
-                      color: '#5C4341',
-                      lineHeight: 1.6
-                    }}
-                  >
-                    {isShoeProduct(selectedProduct) ? (
-                      <>
-                        <div><strong>Size 35:</strong> Chiều dài chân 22.0 – 22.5 cm</div>
-                        <div><strong>Size 36:</strong> Chiều dài chân 22.5 – 23.0 cm</div>
-                        <div><strong>Size 37:</strong> Chiều dài chân 23.0 – 23.5 cm</div>
-                        <div><strong>Size 38:</strong> Chiều dài chân 23.5 – 24.0 cm</div>
-                        <div><strong>Size 39:</strong> Chiều dài chân 24.0 – 24.5 cm</div>
-                      </>
-                    ) : (
-                      <>
-                        <div><strong>Size S:</strong> Ngực 82–86 cm • Eo 62–66 cm • Mông 86–90 cm</div>
-                        <div><strong>Size M:</strong> Ngực 86–90 cm • Eo 66–70 cm • Mông 90–94 cm</div>
-                        <div><strong>Size L:</strong> Ngực 90–94 cm • Eo 70–74 cm • Mông 94–98 cm</div>
-                      </>
+                    {showSizeGuide && (
+                      <div
+                        style={{
+                          marginTop: '10px',
+                          padding: '10px 14px',
+                          backgroundColor: '#FFFDFC',
+                          border: '1px solid #DFC9C5',
+                          borderRadius: '10px',
+                          fontSize: '12.5px',
+                          color: '#5C4341',
+                          lineHeight: 1.6
+                        }}
+                      >
+                        {isShoeProduct(selectedProduct) ? (
+                          <>
+                            <div><strong>Size 35:</strong> Chiều dài chân 22.0 – 22.5 cm</div>
+                            <div><strong>Size 36:</strong> Chiều dài chân 22.5 – 23.0 cm</div>
+                            <div><strong>Size 37:</strong> Chiều dài chân 23.0 – 23.5 cm</div>
+                            <div><strong>Size 38:</strong> Chiều dài chân 23.5 – 24.0 cm</div>
+                            <div><strong>Size 39:</strong> Chiều dài chân 24.0 – 24.5 cm</div>
+                          </>
+                        ) : (
+                          <>
+                            <div><strong>Size S:</strong> Ngực 82–86 cm • Eo 62–66 cm • Mông 86–90 cm</div>
+                            <div><strong>Size M:</strong> Ngực 86–90 cm • Eo 66–70 cm • Mông 90–94 cm</div>
+                            <div><strong>Size L:</strong> Ngực 90–94 cm • Eo 70–74 cm • Mông 94–98 cm</div>
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
+                </>
+              )}
 
               {/* SỐ LƯỢNG */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '32px' }}>
@@ -1165,8 +1176,11 @@ function UserShop({ user, onLogout }) {
                   type="button"
                   disabled={Number(selectedProduct.trang_thai) === 0}
                   onClick={() => {
-                    handleAddToCart(selectedProduct, quantity, selectedSize);
-                    alert(`Đã thêm ${quantity}x "${selectedProduct.ten_sp}" (Size ${selectedSize}) vào giỏ hàng!`);
+                    const finalSize = needsSizeSelection(selectedProduct) ? selectedSize : '';
+                    handleAddToCart(selectedProduct, quantity, finalSize);
+                    alert(
+                      `Đã thêm ${quantity}x "${selectedProduct.ten_sp}"${finalSize ? ` (Size ${finalSize})` : ''} vào giỏ hàng!`
+                    );
                   }}
                   style={{
                     width: '100%',
@@ -1231,9 +1245,10 @@ function UserShop({ user, onLogout }) {
           <section
             style={{
               width: '100%',
-              maxWidth: '1440px',
+              maxWidth: '1320px',
               margin: '0 auto',
-              padding: '8px 14px 34px 14px'
+              padding: '12px 28px 34px 28px',
+              boxSizing: 'border-box'
             }}
           >
             <div className="arent-hero-layout">
@@ -1381,9 +1396,10 @@ function UserShop({ user, onLogout }) {
             ref={featuredRef}
             style={{
               width: '100%',
-              maxWidth: '1260px',
+              maxWidth: '1320px',
               margin: '0 auto',
               padding: '44px 28px 96px 28px',
+              boxSizing: 'border-box',
               flex: 1
             }}
           >
@@ -1545,7 +1561,8 @@ function UserShop({ user, onLogout }) {
               Xác nhận đặt mua
             </h3>
             <p style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#4B3635' }}>
-              <strong>{selectedProduct.ten_sp}</strong> • Size: <strong>{selectedSize}</strong> • SL: <strong>{quantity}</strong>
+              <strong>{selectedProduct.ten_sp}</strong>
+              {selectedSize ? <> • Size: <strong>{selectedSize}</strong></> : null} • SL: <strong>{quantity}</strong>
             </p>
 
             <form onSubmit={handlePurchaseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1676,7 +1693,7 @@ function UserShop({ user, onLogout }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '220px', overflowY: 'auto' }}>
                   {cartItems.map((item) => (
                     <div
-                      key={`${item.ma_sp}-${item.size || 'S'}`}
+                      key={`${item.ma_sp}-${item.size || ''}`}
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -1689,7 +1706,10 @@ function UserShop({ user, onLogout }) {
                     >
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: '700', fontSize: '14px' }}>
-                          {item.ten_sp} <span style={{ fontSize: '12px', color: '#735754' }}>(Size {item.size || 'S'})</span>
+                          {item.ten_sp}{' '}
+                          {item.size ? (
+                            <span style={{ fontSize: '12px', color: '#735754' }}>(Size {item.size})</span>
+                          ) : null}
                         </div>
                         <div style={{ fontSize: '13px', fontWeight: '700', color: '#DB5898' }}>
                           {Number(item.gia_ban).toLocaleString('vi-VN')}VND
@@ -1698,7 +1718,7 @@ function UserShop({ user, onLogout }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <button
                           type="button"
-                          onClick={() => handleUpdateCartQty(item.ma_sp, item.size || 'S', -1)}
+                          onClick={() => handleUpdateCartQty(item.ma_sp, item.size || '', -1)}
                           style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}
                         >
                           -
@@ -1708,7 +1728,7 @@ function UserShop({ user, onLogout }) {
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleUpdateCartQty(item.ma_sp, item.size || 'S', 1)}
+                          onClick={() => handleUpdateCartQty(item.ma_sp, item.size || '', 1)}
                           style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}
                         >
                           +
@@ -1718,7 +1738,9 @@ function UserShop({ user, onLogout }) {
                         type="button"
                         onClick={() =>
                           setCartItems((prev) =>
-                            prev.filter((c) => !(c.ma_sp === item.ma_sp && (c.size || 'S') === (item.size || 'S')))
+                            prev.filter(
+                              (c) => !(c.ma_sp === item.ma_sp && (c.size || '') === (item.size || ''))
+                            )
                           )
                         }
                         style={{ background: 'none', border: 'none', color: '#A94442', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}

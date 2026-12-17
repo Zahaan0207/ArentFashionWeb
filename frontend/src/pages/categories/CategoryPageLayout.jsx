@@ -1,5 +1,3 @@
-import { useState, useMemo } from 'react';
-
 function CategoryPageLayout({
   categoryKey,
   title,
@@ -11,7 +9,6 @@ function CategoryPageLayout({
   borderColor = '#E5CECB',
   badgeBg = '#F6E8DA',
   highlights = [],
-  subFilters = [],
   stylingNote,
   products = [],
   loading,
@@ -27,19 +24,6 @@ function CategoryPageLayout({
   categoryTabs = [],
   fallbackImg
 }) {
-  const [activeSubFilter, setActiveSubFilter] = useState('Tất cả');
-
-  const visibleProducts = useMemo(() => {
-    const selectedObj = subFilters.find((f) => f.label === activeSubFilter);
-    if (!selectedObj || !selectedObj.keywords || selectedObj.keywords.length === 0) {
-      return products;
-    }
-    return products.filter((item) => {
-      const haystack = `${item.ten_sp || ''} ${item.mo_ta_chi_tiet || ''} ${item.ten_danh_muc || ''}`.toLowerCase();
-      return selectedObj.keywords.some((kw) => haystack.includes(kw.toLowerCase()));
-    });
-  }, [products, subFilters, activeSubFilter]);
-
   return (
     <main
       style={{
@@ -224,7 +208,7 @@ function CategoryPageLayout({
               boxShadow: '0 2px 8px rgba(140, 95, 92, 0.08)'
             }}
           >
-            {visibleProducts.length} sản phẩm
+            {products.length} sản phẩm
           </div>
 
           {stylingNote && (
@@ -246,43 +230,6 @@ function CategoryPageLayout({
         </div>
       </section>
 
-      {/* Bộ lọc chi tiết riêng theo từng danh mục */}
-      {subFilters.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            flexWrap: 'wrap',
-            marginBottom: '16px'
-          }}
-        >
-          <span style={{ fontSize: '13px', fontWeight: '700', color: '#735754' }}>Lọc nhanh:</span>
-          {subFilters.map((sf) => {
-            const isActive = activeSubFilter === sf.label;
-            return (
-              <button
-                key={sf.label}
-                type="button"
-                onClick={() => setActiveSubFilter(sf.label)}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '999px',
-                  border: `1px solid ${isActive ? accentColor : borderColor}`,
-                  backgroundColor: isActive ? accentColor : '#FFFFFF',
-                  color: isActive ? '#FFFFFF' : '#5C4341',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                {sf.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       {/* Thanh chuyển nhanh giữa các danh mục */}
       <div
         style={{
@@ -300,10 +247,7 @@ function CategoryPageLayout({
             <button
               key={cat}
               type="button"
-              onClick={() => {
-                setActiveSubFilter('Tất cả');
-                onSelectCategory(cat);
-              }}
+              onClick={() => onSelectCategory(cat)}
               style={{
                 padding: '8px 16px',
                 borderRadius: '999px',
@@ -343,33 +287,15 @@ function CategoryPageLayout({
             Thử lại
           </button>
         </div>
-      ) : visibleProducts.length === 0 ? (
+      ) : products.length === 0 ? (
         <div style={{ backgroundColor: '#FFFDFC', padding: '44px 24px', border: '1px solid #E5CECB', borderRadius: '18px', textAlign: 'center', color: '#735754' }}>
           <p style={{ margin: '0 0 14px 0', fontSize: '16px' }}>
             Chưa có sản phẩm phù hợp với bộ lọc hiện tại{searchTerm ? ` ("${searchTerm}")` : ''}.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            {activeSubFilter !== 'Tất cả' && (
-              <button
-                type="button"
-                onClick={() => setActiveSubFilter('Tất cả')}
-                style={{
-                  backgroundColor: '#F6E8DA',
-                  color: '#6F3A3D',
-                  border: '1px solid #E5CECB',
-                  borderRadius: '999px',
-                  padding: '9px 20px',
-                  cursor: 'pointer',
-                  fontWeight: '700'
-                }}
-              >
-                Bỏ lọc nhanh
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
-                setActiveSubFilter('Tất cả');
                 onClearSearch();
                 onSelectCategory('Tất cả');
               }}
@@ -389,7 +315,7 @@ function CategoryPageLayout({
         </div>
       ) : (
         <section className="arent-product-grid">
-          {visibleProducts.map((item) => {
+          {products.map((item) => {
             const isInactive = Number(item.trang_thai) === 0;
 
             return (
