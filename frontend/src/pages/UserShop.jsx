@@ -13,6 +13,7 @@ import catHairCombImg from '../../Pictures/cài tóc danh mục.png';
 import catClutchImg from '../../Pictures/ví cầm tay.png';
 import catShoesImg from '../../Pictures/giày danh mục.png';
 import catFanImg from '../../Pictures/quạt danh mục.png';
+import { CategoryPageView } from './categories';
 
 const DRESS_CATEGORIES = ['Tất cả', 'Trang phục'];
 const ACCESSORY_CATEGORIES = ['Vương miện', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
@@ -28,48 +29,6 @@ const ALL_ACCESSORY_MATCHES = [
   'phụ kiện'
 ];
 const JEWELRY_MATCHES = ['trang sức', 'dây chuyền', 'bông tai', 'lắc'];
-const CATEGORY_META = {
-  'Tất cả': {
-    title: 'TẤT CẢ SẢN PHẨM',
-    subtitle: 'Toàn bộ bộ sưu tập váy dạ hội & phụ kiện cao cấp tại Arent Fashion',
-    img: catDressImg
-  },
-  'Vương miện': {
-    title: 'VƯƠNG MIỆN',
-    subtitle: 'Vương miện đính đá, ngọc trai sang trọng chuẩn hoàng gia',
-    img: catCrownImg
-  },
-  'Trang phục': {
-    title: 'TRANG PHỤC',
-    subtitle: 'Váy dạ hội, đầm công chúa thiết kế tinh xảo tôn dáng',
-    img: catDressImg
-  },
-  'Trang sức': {
-    title: 'TRANG SỨC',
-    subtitle: 'Dây chuyền, bông tai & trang sức ngọc trai lấp lánh',
-    img: catJewelryImg
-  },
-  'Cài tóc': {
-    title: 'CÀI TÓC',
-    subtitle: 'Lược cài, kẹp hoa thủ công tô điểm mái tóc dịu dàng',
-    img: catHairCombImg
-  },
-  'Ví cầm tay': {
-    title: 'VÍ CẦM TAY',
-    subtitle: 'Ví cầm tay dự tiệc đính hoa & ngọc trai kiêu sa',
-    img: catClutchImg
-  },
-  Giày: {
-    title: 'GIÀY',
-    subtitle: 'Giày cao gót ren hoa thanh lịch cho buổi tiệc hoàn hảo',
-    img: catShoesImg
-  },
-  'Phụ kiện': {
-    title: 'PHỤ KIỆN',
-    subtitle: 'Quạt ren & phụ kiện dự tiệc phong cách Rococo tinh tế',
-    img: catFanImg
-  }
-};
 const CATEGORY_TABS = ['Tất cả', 'Vương miện', 'Trang phục', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
 const SIZE_OPTIONS = ['S', 'M', 'L'];
 const SHOE_SIZE_OPTIONS = ['35', '36', '37', '38', '39'];
@@ -352,8 +311,6 @@ function UserShop({ user, onLogout }) {
   const gallery = getProductGallery(selectedProduct);
   const mainImageSrc = gallery[activeImageIndex] || gallery[0];
   const thumbnailIndices = [0, 1, 2].filter((idx) => idx !== activeImageIndex);
-
-  const activeCategoryMeta = CATEGORY_META[selectedCategory] || CATEGORY_META['Tất cả'];
 
   const renderProductSection = () => {
     if (loading) {
@@ -1238,162 +1195,23 @@ function UserShop({ user, onLogout }) {
           </div>
         </main>
       ) : activeView === 'category' ? (
-        /* TRANG SẢN PHẨM THEO DANH MỤC */
-        <main
-          style={{
-            width: '100%',
-            maxWidth: '1260px',
-            margin: '0 auto',
-            padding: '28px 28px 90px 28px',
-            flex: 1
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
-            <button
-              type="button"
-              onClick={handleGoHome}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#5C4341',
-                fontSize: '14px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                padding: '6px 0',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <span>←</span>
-              <span>Quay lại Trang chủ</span>
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '13px', fontWeight: '600', color: '#735754' }}>Sắp xếp:</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: '999px',
-                  border: '1px solid #DFC9C5',
-                  backgroundColor: '#FFFDFB',
-                  color: '#4B3635',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                <option value="default">Mặc định</option>
-                <option value="price-asc">Giá: Thấp đến Cao</option>
-                <option value="price-desc">Giá: Cao đến Thấp</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Banner danh mục */}
-          <section
-            style={{
-              backgroundColor: '#FFFDFB',
-              border: '1.5px solid #E5CECB',
-              borderRadius: '22px',
-              padding: '22px 28px',
-              marginBottom: '24px',
-              boxShadow: '0 6px 18px rgba(140, 95, 92, 0.08)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '24px',
-              flexWrap: 'wrap'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-              {activeCategoryMeta?.img && (
-                <div
-                  style={{
-                    width: '92px',
-                    height: '92px',
-                    borderRadius: '50%',
-                    backgroundColor: '#FFF2F2',
-                    border: '1.5px solid #E5CECB',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '10px',
-                    flexShrink: 0
-                  }}
-                >
-                  <img
-                    src={activeCategoryMeta.img}
-                    alt={activeCategoryMeta.title}
-                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-                  />
-                </div>
-              )}
-              <div>
-                <h1
-                  style={{
-                    margin: '0 0 6px 0',
-                    fontFamily: "'Cormorant Garamond', Georgia, serif",
-                    fontSize: 'clamp(28px, 3.4vw, 38px)',
-                    fontWeight: '700',
-                    letterSpacing: '2px',
-                    color: '#6F3A3D',
-                    lineHeight: 1.1
-                  }}
-                >
-                  {activeCategoryMeta?.title || selectedCategory.toUpperCase()}
-                </h1>
-                <p style={{ margin: 0, fontSize: '14px', color: '#735754' }}>
-                  {activeCategoryMeta?.subtitle}
-                </p>
-              </div>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: '#F6E8DA',
-                color: '#6F3A3D',
-                padding: '8px 18px',
-                borderRadius: '999px',
-                fontSize: '14px',
-                fontWeight: '700',
-                border: '1px solid #E5CECB'
-              }}
-            >
-              {displayedProducts.length} sản phẩm
-            </div>
-          </section>
-
-          {/* Thanh chuyển nhanh giữa các danh mục */}
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '32px' }}>
-            {CATEGORY_TABS.map((cat) => {
-              const isActive = selectedCategory.toLowerCase() === cat.toLowerCase();
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => handleSelectCategory(cat)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '999px',
-                    border: isActive ? '1px solid #AF8383' : '1px solid #E5CECB',
-                    backgroundColor: isActive ? '#AF8383' : '#FFFDFB',
-                    color: isActive ? '#FFFFFF' : '#5C4341',
-                    fontSize: '13px',
-                    fontWeight: '700',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-
-          {renderProductSection()}
-        </main>
+        <CategoryPageView
+          key={selectedCategory}
+          category={selectedCategory}
+          products={displayedProducts}
+          loading={loading}
+          loadError={loadError}
+          searchTerm={searchTerm}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          onClearSearch={() => setSearchTerm('')}
+          onRetry={fetchProducts}
+          onGoHome={handleGoHome}
+          onSelectCategory={handleSelectCategory}
+          onSelectProduct={openProductDetail}
+          categoryTabs={CATEGORY_TABS}
+          fallbackImg={sampleDressImg}
+        />
       ) : (
         <>
           {/* HERO SECTION */}

@@ -1,0 +1,9 @@
+export { default as CategoryPageView } from './CategoryPageView';
+export { default as VuongMienPage } from './VuongMienPage';
+export { default as TrangPhucPage } from './TrangPhucPage';
+export { default as TrangSucPage } from './TrangSucPage';
+export { default as CaiTocPage } from './CaiTocPage';
+export { default as ViCamTayPage } from './ViCamTayPage';
+export { default as GiayPage } from './GiayPage';
+export { default as PhuKienPage } from './PhuKienPage';
+export { default as TatCaSanPhamPage } from './TatCaSanPhamPage';
