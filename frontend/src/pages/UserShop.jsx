@@ -1319,58 +1319,85 @@ function UserShop({ user, onLogout }) {
                       onClick={() => openProductDetail(item)}
                     >
                       <div>
-                        <div
-                          style={{
-                            width: '76%',
-                            margin: '0 auto',
-                            aspectRatio: '3 / 4',
-                            overflow: 'hidden',
-                            backgroundColor: '#FAF5F0',
-                            position: 'relative'
-                          }}
-                        >
-                          <img
-                            src={item.hinh_anh || sampleDressImg}
-                            alt={item.ten_sp}
-                            onError={(e) => {
-                              if (e.currentTarget.src !== sampleDressImg) {
-                                e.currentTarget.src = sampleDressImg;
-                              }
-                            }}
+                        <div style={{ padding: '12px 12px 0 12px' }}>
+                          <div
                             style={{
                               width: '100%',
-                              height: '100%',
-                              objectFit: 'cover',
-                              display: 'block'
+                              aspectRatio: '3 / 4',
+                              overflow: 'hidden',
+                              borderRadius: '12px',
+                              backgroundColor: '#FAF5F0',
+                              position: 'relative'
                             }}
-                          />
-                          {isInactive && (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                top: '10px',
-                                right: '10px',
-                                backgroundColor: 'rgba(197, 48, 48, 0.9)',
-                                color: '#FFFFFF',
-                                padding: '3px 8px',
-                                fontSize: '11px',
-                                fontWeight: '700'
+                          >
+                            <img
+                              className="arent-product-img"
+                              src={item.hinh_anh || sampleDressImg}
+                              alt={item.ten_sp}
+                              onError={(e) => {
+                                if (e.currentTarget.src !== sampleDressImg) {
+                                  e.currentTarget.src = sampleDressImg;
+                                }
                               }}
-                            >
-                              Ngừng bán
-                            </span>
-                          )}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block'
+                              }}
+                            />
+                            {item.ten_danh_muc && (
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  top: '10px',
+                                  left: '10px',
+                                  backgroundColor: 'rgba(255, 250, 246, 0.9)',
+                                  color: '#6F3A3D',
+                                  padding: '4px 10px',
+                                  borderRadius: '999px',
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  backdropFilter: 'blur(4px)',
+                                  boxShadow: '0 2px 6px rgba(75, 54, 53, 0.12)'
+                                }}
+                              >
+                                {item.ten_danh_muc}
+                              </span>
+                            )}
+                            {isInactive && (
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  top: '10px',
+                                  right: '10px',
+                                  backgroundColor: 'rgba(197, 48, 48, 0.92)',
+                                  color: '#FFFFFF',
+                                  padding: '4px 10px',
+                                  borderRadius: '999px',
+                                  fontSize: '11px',
+                                  fontWeight: '700'
+                                }}
+                              >
+                                Ngừng bán
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <h3
                           style={{
-                            margin: '24px 18px 18px 18px',
-                            fontSize: '16px',
+                            margin: '16px 18px 12px 18px',
+                            fontFamily: "'Playfair Display', Georgia, serif",
+                            fontSize: '17px',
                             fontWeight: '600',
-                            fontStyle: 'italic',
                             textAlign: 'center',
-                            color: '#1A1A1A',
-                            lineHeight: 1.4
+                            color: '#4B3635',
+                            lineHeight: 1.4,
+                            minHeight: '46px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
                           }}
                         >
                           {item.ten_sp}
@@ -1379,14 +1406,27 @@ function UserShop({ user, onLogout }) {
 
                       <div
                         style={{
-                          padding: '0 16px 16px 16px',
-                          textAlign: 'right',
-                          fontSize: '17px',
-                          fontWeight: '800',
-                          color: '#DB5898'
+                          margin: '0 16px 16px 16px',
+                          paddingTop: '12px',
+                          borderTop: '1px solid #F3E5E3',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px'
                         }}
                       >
-                        {Number(item.gia_ban).toLocaleString('vi-VN')}VND
+                        <span
+                          style={{
+                            fontSize: '17px',
+                            fontWeight: '800',
+                            color: '#C84B82'
+                          }}
+                        >
+                          {Number(item.gia_ban).toLocaleString('vi-VN')} VND
+                        </span>
+                        <span className="arent-product-cta">
+                          {isInactive ? 'Xem mẫu' : 'Mua ngay'}
+                        </span>
                       </div>
                     </article>
                   );

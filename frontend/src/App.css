@@ -24,22 +24,51 @@
 .arent-product-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 54px 68px;
+  gap: 36px 38px;
 }
 
 .arent-product-card {
-  background-color: #FFFFFF;
-  border: 1px solid #4A4A4A;
+  background-color: #FFFDFB;
+  border: 1.5px solid #E5CECB;
+  border-radius: 18px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 6px 18px rgba(140, 95, 92, 0.08);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .arent-product-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 24px rgba(139, 92, 92, 0.16);
+  transform: translateY(-6px);
+  border-color: #C49794;
+  box-shadow: 0 14px 30px rgba(139, 92, 92, 0.17);
+}
+
+.arent-product-img {
+  transition: transform 0.35s ease;
+}
+
+.arent-product-card:hover .arent-product-img {
+  transform: scale(1.04);
+}
+
+.arent-product-cta {
+  background-color: #F6E8DA;
+  color: #733A3E;
+  border: 1px solid #DEC0BC;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.arent-product-card:hover .arent-product-cta {
+  background-color: #AF8383;
+  color: #FFFFFF;
+  border-color: #AF8383;
 }
 
 .arent-hero-layout {
