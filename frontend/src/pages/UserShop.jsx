@@ -1043,9 +1043,9 @@ function UserShop({ user, onLogout }) {
                   alt=""
                   style={{
                     position: 'absolute',
-                    bottom: '0',
-                    right: '0',
-                    width: 'min(305px, 35%)',
+                    bottom: '12px',
+                    right: '4px',
+                    width: 'min(295px, 34%)',
                     height: 'auto',
                     pointerEvents: 'none',
                     zIndex: 0
