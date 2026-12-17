@@ -43,10 +43,10 @@ const generateUniqueSku = async (tenSp, excludeMaSp = null) => {
   );
 
   const usedNumbers = new Set();
-  for (const r of rows) {
+    for (const r of rows) {
     if (excludeMaSp && Number(r.ma_sp) === Number(excludeMaSp)) continue;
     const suffix = String(r.ma_sku || '').slice(prefix.length);
-    if (/^\d+\$/.test(suffix)) {
+    if (/^\d+$/.test(suffix)) {
       usedNumbers.add(Number(suffix));
     }
   }

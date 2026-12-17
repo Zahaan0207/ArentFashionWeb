@@ -94,16 +94,14 @@ function UserShop({ user, onLogout }) {
       item.ten_danh_muc?.toLowerCase().includes(keyword) ||
       item.mo_ta_chi_tiet?.toLowerCase().includes(keyword);
 
-    const catName = String(item.ten_danh_muc || '').toLowerCase();
-    const selectedLower = selectedCategory.toLowerCase();
+    const catName = String(item.ten_danh_muc || '').trim().toLowerCase();
+    const selectedLower = selectedCategory.trim().toLowerCase();
     const matchCategory =
       selectedCategory === 'Tất cả'
         ? true
-        : selectedLower === 'phụ kiện'
-          ? ALL_ACCESSORY_MATCHES.includes(catName)
-          : selectedLower === 'trang sức'
-            ? JEWELRY_MATCHES.includes(catName)
-            : catName === selectedLower;
+        : selectedLower === 'trang sức'
+          ? JEWELRY_MATCHES.includes(catName)
+          : catName === selectedLower;
 
     return matchKeyword && matchCategory;
   });
@@ -512,35 +510,46 @@ function UserShop({ user, onLogout }) {
         style={{
           backgroundColor: '#AF8383',
           minHeight: '68px',
-          padding: '8px 28px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-          flexWrap: 'wrap',
+          width: '100%',
           position: 'sticky',
           top: 0,
-          zIndex: 50
+          zIndex: 50,
+          boxShadow: '0 2px 10px rgba(75, 54, 53, 0.14)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '34px', flexWrap: 'wrap' }}>
+        <div
+          style={{
+            maxWidth: '1320px',
+            margin: '0 auto',
+            padding: '8px 28px',
+            minHeight: '68px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '24px',
+            boxSizing: 'border-box',
+            flexWrap: 'wrap'
+          }}
+        >
+          {/* TRÁI: LOGO */}
           <button
             type="button"
             onClick={() => {
               setSearchTerm('');
               handleGoHome();
             }}
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', flexShrink: 0 }}
             title="Trang chủ Arent Fashion"
           >
             <img
               src={logoImg}
               alt="Arent Fashion Crown"
-              style={{ height: '48px', width: 'auto', objectFit: 'contain' }}
+              style={{ height: '46px', width: 'auto', objectFit: 'contain', display: 'block' }}
             />
           </button>
 
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '26px', flexWrap: 'wrap' }}>
+          {/* GIỮA: MENU ĐIỀU HƯỚNG CÂN ĐỐI */}
+          <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '32px', flex: '1 1 auto', flexWrap: 'wrap' }}>
             <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
@@ -548,7 +557,7 @@ function UserShop({ user, onLogout }) {
                 onClick={() => setOpenDropdown(openDropdown === 'home' ? null : 'home')}
               >
                 <span>Trang chủ</span>
-                <span style={{ fontSize: '12px' }}>▼</span>
+                <span style={{ fontSize: '11px', lineHeight: 1 }}>▼</span>
               </button>
               {openDropdown === 'home' && (
                 <div style={dropdownBoxStyle}>
@@ -600,7 +609,7 @@ function UserShop({ user, onLogout }) {
                 onClick={() => setOpenDropdown(openDropdown === 'dress' ? null : 'dress')}
               >
                 <span>Trang phục</span>
-                <span style={{ fontSize: '12px' }}>▼</span>
+                <span style={{ fontSize: '11px', lineHeight: 1 }}>▼</span>
               </button>
               {openDropdown === 'dress' && (
                 <div style={dropdownBoxStyle}>
@@ -635,7 +644,7 @@ function UserShop({ user, onLogout }) {
                 onClick={() => setOpenDropdown(openDropdown === 'accessory' ? null : 'accessory')}
               >
                 <span>Phụ kiện</span>
-                <span style={{ fontSize: '12px' }}>▼</span>
+                <span style={{ fontSize: '11px', lineHeight: 1 }}>▼</span>
               </button>
               {openDropdown === 'accessory' && (
                 <div style={dropdownBoxStyle}>
@@ -671,132 +680,136 @@ function UserShop({ user, onLogout }) {
               Liên hệ
             </button>
           </nav>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div
-            style={{
-              backgroundColor: '#D9D9D9',
-              borderRadius: '999px',
-              height: '36px',
-              width: 'min(310px, 52vw)',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0 14px',
-              gap: '8px'
-            }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B3B3B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="text"
-              className="arent-nav-search"
-              value={searchTerm}
-              onChange={(e) => {
-                if (selectedProduct) setSelectedProduct(null);
-                setSearchTerm(e.target.value);
-              }}
-              placeholder="Tình yêu muốn kiếm gì ?"
+          {/* PHẢI: TÌM KIẾM + GIỎ HÀNG + TÀI KHOẢN */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
+            <div
               style={{
-                border: 'none',
-                background: 'transparent',
-                width: '100%',
-                fontSize: '13px',
-                color: '#2F2F2F',
-                outline: 'none'
+                backgroundColor: '#EBEBEB',
+                borderRadius: '999px',
+                height: '38px',
+                width: 'min(280px, 46vw)',
+                display: 'flex',
+                alignItems: 'center',
+                padding: '0 14px',
+                gap: '8px',
+                boxSizing: 'border-box'
               }}
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowCartModal(true)}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '4px',
-              cursor: 'pointer',
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-            title="Giỏ hàng"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="#1A1A1A">
-              <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2zM7.16 14.26l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 3.5H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 14.37 5.48 16 7 16h12v-2H7.42c-.14 0-.25-.11-.26-.24z" />
-            </svg>
-            {totalCartCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '-2px',
-                  right: '-4px',
-                  backgroundColor: '#DB5898',
-                  color: '#FFFFFF',
-                  fontSize: '10px',
-                  fontWeight: '700',
-                  borderRadius: '999px',
-                  minWidth: '16px',
-                  height: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '0 4px'
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#4B3635" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="text"
+                className="arent-nav-search"
+                value={searchTerm}
+                onChange={(e) => {
+                  if (selectedProduct) setSelectedProduct(null);
+                  setSearchTerm(e.target.value);
                 }}
-              >
-                {totalCartCount}
-              </span>
-            )}
-          </button>
+                placeholder="Tình yêu muốn kiếm gì ?"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  width: '100%',
+                  fontSize: '13px',
+                  color: '#2F2F2F',
+                  outline: 'none'
+                }}
+              />
+            </div>
 
-          <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              onClick={() => setOpenDropdown(openDropdown === 'account' ? null : 'account')}
+              onClick={() => setShowCartModal(true)}
               style={{
                 background: 'none',
                 border: 'none',
-                padding: '4px',
+                padding: '6px',
                 cursor: 'pointer',
+                position: 'relative',
                 display: 'flex',
-                alignItems: 'center'
+                alignItems: 'center',
+                justifyContent: 'center'
               }}
-              title={user?.username ? `Tài khoản: ${user.username}` : 'Tài khoản'}
+              title="Giỏ hàng"
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="#FFFFFF">
+                <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2zM7.16 14.26l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 3.5H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 14.37 5.48 16 7 16h12v-2H7.42c-.14 0-.25-.11-.26-.24z" />
               </svg>
+              {totalCartCount > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-1px',
+                    right: '-3px',
+                    backgroundColor: '#DB5898',
+                    color: '#FFFFFF',
+                    fontSize: '10px',
+                    fontWeight: '700',
+                    borderRadius: '999px',
+                    minWidth: '16px',
+                    height: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0 4px'
+                  }}
+                >
+                  {totalCartCount}
+                </span>
+              )}
             </button>
 
-            {openDropdown === 'account' && (
-              <div style={{ ...dropdownBoxStyle, left: 'auto', right: 0, minWidth: '190px' }}>
-                <div style={{ padding: '8px 12px', fontSize: '13px', color: '#735754', borderBottom: '1px solid #F1E3E0' }}>
-                  Xin chào, <strong style={{ color: '#4B3635' }}>{user?.fullName || user?.username || 'Khách'}</strong>
+            <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setOpenDropdown(openDropdown === 'account' ? null : 'account')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+                title={user?.username ? `Tài khoản: ${user.username}` : 'Tài khoản'}
+              >
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </button>
+
+              {openDropdown === 'account' && (
+                <div style={{ ...dropdownBoxStyle, left: 'auto', right: 0, minWidth: '190px' }}>
+                  <div style={{ padding: '8px 12px', fontSize: '13px', color: '#735754', borderBottom: '1px solid #F1E3E0' }}>
+                    Xin chào, <strong style={{ color: '#4B3635' }}>{user?.fullName || user?.username || 'Khách'}</strong>
+                  </div>
+                  {onLogout && (
+                    <button
+                      type="button"
+                      onClick={onLogout}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        textAlign: 'left',
+                        padding: '9px 12px',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: '700',
+                        color: '#A94442'
+                      }}
+                    >
+                      Đăng xuất
+                    </button>
+                  )}
                 </div>
-                {onLogout && (
-                  <button
-                    type="button"
-                    onClick={onLogout}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      textAlign: 'left',
-                      padding: '9px 12px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      fontWeight: '700',
-                      color: '#A94442'
-                    }}
-                  >
-                    Đăng xuất
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </header>
