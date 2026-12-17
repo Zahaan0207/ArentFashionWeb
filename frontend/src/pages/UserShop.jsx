@@ -46,7 +46,7 @@ function UserShop({ user, onLogout }) {
   const [loadError, setLoadError] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
-  const [activeView, setActiveView] = useState('home'); // 'home' | 'category'
+  const [activeView, setActiveView] = useState('home'); // 'home' | 'category' | 'profile'
   const [sortBy, setSortBy] = useState('default'); // 'default' | 'price-asc' | 'price-desc'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tất cả');
@@ -68,6 +68,16 @@ function UserShop({ user, onLogout }) {
   const [shippingAddress, setShippingAddress] = useState(user?.address || '');
   const [orderNote, setOrderNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('COD'); // 'COD' | 'Chuyển khoản'
+
+  // Modal thông báo Chờ xác nhận đơn
+  const [orderNotice, setOrderNotice] = useState(null);
+
+  // State Đổi mật khẩu trong trang Thông tin tài khoản
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState({ type: '', text: '' });
 
   const featuredRef = useRef(null);
   const footerRef = useRef(null);
@@ -135,6 +145,51 @@ function UserShop({ user, onLogout }) {
     setSortBy('default');
     setOpenDropdown(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenProfile = () => {
+    setSelectedProduct(null);
+    setActiveView('profile');
+    setOpenDropdown(null);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setPasswordMsg({ type: '', text: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordMsg({ type: '', text: '' });
+
+    if (!oldPassword || !newPassword || !confirmNewPassword) {
+      return setPasswordMsg({ type: 'error', text: 'Vui lòng nhập đầy đủ các ô mật khẩu!' });
+    }
+    if (newPassword !== confirmNewPassword) {
+      return setPasswordMsg({ type: 'error', text: 'Mật khẩu mới nhập lại chưa khớp!' });
+    }
+
+    setChangingPassword(true);
+    try {
+      const res = await API.put('/api/auth/change-password', {
+        userId: user?.id,
+        oldPassword,
+        newPassword
+      });
+      if (res.data.success) {
+        setPasswordMsg({ type: 'success', text: 'Đổi mật khẩu thành công!' });
+        setOldPassword('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+      }
+    } catch (err) {
+      setPasswordMsg({
+        type: 'error',
+        text: err.response?.data?.message || 'Không thể đổi mật khẩu. Vui lòng thử lại!'
+      });
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   const isShoeProduct = (item) =>
@@ -240,14 +295,16 @@ function UserShop({ user, onLogout }) {
 
       if (res.data.success) {
         const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_ban) * quantity;
-        const sizeLabel = selectedSize ? ` - Size ${selectedSize}` : '';
-        const pmNote =
-          paymentMethod === 'Chuyển khoản'
-            ? ' Cửa hàng sẽ xác nhận chuyển khoản và sớm giao hàng cho bạn!'
-            : ' Cửa hàng sẽ sớm giao hàng cho bạn!';
-        alert(
-          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}, ${Number(orderTotal).toLocaleString('vi-VN')}VND, ${paymentMethod}) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}".${pmNote}`
-        );
+        const sizeLabel = selectedSize ? ` (Size ${selectedSize})` : '';
+        setOrderNotice({
+          maDh: res.data.data?.ma_dh,
+          summary: `${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}`,
+          total: orderTotal,
+          paymentMethod,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          shippingAddress: shippingAddress.trim()
+        });
         setShowBuyNowModal(false);
         setQuantity(1);
         setOrderNote('');
@@ -290,13 +347,15 @@ function UserShop({ user, onLogout }) {
 
       if (res.data.success) {
         const orderTotal = res.data.data?.tong_thanh_toan ?? totalCartAmount;
-        const pmNote =
-          paymentMethod === 'Chuyển khoản'
-            ? ' Cửa hàng sẽ xác nhận chuyển khoản và sớm giao hàng cho bạn!'
-            : ' Cửa hàng sẽ sớm giao hàng cho bạn!';
-        alert(
-          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${totalCartCount} sản phẩm, ${Number(orderTotal).toLocaleString('vi-VN')}VND, ${paymentMethod}) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}".${pmNote}`
-        );
+        setOrderNotice({
+          maDh: res.data.data?.ma_dh,
+          summary: `${totalCartCount} sản phẩm (${sizeSummary})`,
+          total: orderTotal,
+          paymentMethod,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          shippingAddress: shippingAddress.trim()
+        });
         setCartItems([]);
         setShowCartModal(false);
         setOrderNote('');
@@ -310,7 +369,6 @@ function UserShop({ user, onLogout }) {
     }
   };
 
-  // Khối chọn COD / Chuyển khoản + hiện mã VietQR dùng chung cho cả 2 modal
   const renderPaymentSection = (amount, transferContent) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
       <label style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>
@@ -923,10 +981,29 @@ function UserShop({ user, onLogout }) {
               </button>
 
               {openDropdown === 'account' && (
-                <div style={{ ...dropdownBoxStyle, left: 'auto', right: 0, minWidth: '190px' }}>
+                <div style={{ ...dropdownBoxStyle, left: 'auto', right: 0, minWidth: '210px' }}>
                   <div style={{ padding: '8px 12px', fontSize: '13px', color: '#735754', borderBottom: '1px solid #F1E3E0' }}>
                     Xin chào, <strong style={{ color: '#4B3635' }}>{user?.fullName || user?.username || 'Khách'}</strong>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenProfile}
+                    style={{
+                      background: activeView === 'profile' ? '#F6EAE8' : 'none',
+                      border: 'none',
+                      textAlign: 'left',
+                      padding: '9px 12px',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: '#4B3635'
+                    }}
+                  >
+                    Thông tin tài khoản
+                  </button>
+
                   {onLogout && (
                     <button
                       type="button"
@@ -934,9 +1011,10 @@ function UserShop({ user, onLogout }) {
                       style={{
                         background: 'none',
                         border: 'none',
+                        borderTop: '1px solid #F1E3E0',
                         textAlign: 'left',
                         padding: '9px 12px',
-                        borderRadius: '6px',
+                        borderRadius: '0 0 6px 6px',
                         cursor: 'pointer',
                         fontSize: '14px',
                         fontWeight: '700',
@@ -994,7 +1072,7 @@ function UserShop({ user, onLogout }) {
               flexWrap: 'wrap'
             }}
           >
-            {/* BÊN TRÁI: 3 HÌNH (2 HÌNH THU NHỎ XẾP DỌC BÊN TRÁI + 1 HÌNH LỚN PHÓNG TO) */}
+            {/* BÊN TRÁI: 3 HÌNH */}
             <div
               style={{
                 display: 'flex',
@@ -1004,7 +1082,6 @@ function UserShop({ user, onLogout }) {
                 maxWidth: '580px'
               }}
             >
-              {/* CỘT 2 ẢNH NHỎ PHÍA BÊN TRÁI */}
               <div
                 style={{
                   display: 'flex',
@@ -1060,7 +1137,6 @@ function UserShop({ user, onLogout }) {
                 ))}
               </div>
 
-              {/* KHUNG ẢNH PHÓNG TO CHÍNH (MẶC ĐỊNH LÀ ẢNH 1) */}
               <div
                 style={{
                   flex: 1,
@@ -1090,7 +1166,7 @@ function UserShop({ user, onLogout }) {
               </div>
             </div>
 
-            {/* BÊN PHẢI: THÔNG TIN SẢN PHẨM & CHỌN SIZE / SỐ LƯỢNG / MUA */}
+            {/* BÊN PHẢI: THÔNG TIN SẢN PHẨM */}
             <div
               style={{
                 flex: '1 1 360px',
@@ -1135,7 +1211,6 @@ function UserShop({ user, onLogout }) {
                 </span>
               </div>
 
-              {/* CHỌN SIZE (CHỈ HIỆN VỚI TRANG PHỤC & GIÀY) */}
               {needsSizeSelection(selectedProduct) && (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', flexWrap: 'wrap' }}>
@@ -1187,7 +1262,6 @@ function UserShop({ user, onLogout }) {
                     </div>
                   </div>
 
-                  {/* HƯỚNG DẪN CHỌN SIZE */}
                   <div style={{ marginBottom: '20px' }}>
                     <button
                       type="button"
@@ -1253,7 +1327,6 @@ function UserShop({ user, onLogout }) {
                 </>
               )}
 
-              {/* SỐ LƯỢNG */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '32px' }}>
                 <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Số lượng:</span>
                 <div
@@ -1303,7 +1376,6 @@ function UserShop({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* 2 NÚT HÀNH ĐỘNG: THÊM VÀO GIỎ HÀNG & MUA NGAY */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '340px' }}>
                 <button
                   type="button"
@@ -1355,6 +1427,209 @@ function UserShop({ user, onLogout }) {
                 </button>
               </div>
             </div>
+          </div>
+        </main>
+      ) : activeView === 'profile' ? (
+        /* TRANG THÔNG TIN TÀI KHOẢN & ĐỔI MẬT KHẨU */
+        <main
+          style={{
+            width: '100%',
+            maxWidth: '960px',
+            margin: '0 auto',
+            padding: '28px 28px 80px 28px',
+            boxSizing: 'border-box',
+            flex: 1
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleGoHome}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#5C4341',
+              fontSize: '14px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              padding: '4px 0',
+              marginBottom: '20px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <span>←</span>
+            <span>Quay lại Trang chủ</span>
+          </button>
+
+          <div
+            style={{
+              backgroundColor: '#FFFDFC',
+              border: '1.5px solid #E6D5D2',
+              borderRadius: '22px',
+              padding: '28px 32px',
+              boxShadow: '0 8px 24px rgba(140, 95, 92, 0.08)',
+              marginBottom: '22px'
+            }}
+          >
+            <h1
+              style={{
+                margin: '0 0 6px 0',
+                fontFamily: "'Cormorant Garamond', Georgia, serif",
+                fontSize: '32px',
+                fontWeight: '700',
+                color: '#733A3E'
+              }}
+            >
+              Thông tin tài khoản
+            </h1>
+            <p style={{ margin: '0 0 22px 0', fontSize: '14px', color: '#735754' }}>
+              Xem thông tin cá nhân và đổi mật khẩu tài khoản Arent Fashion của bạn.
+            </p>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '16px',
+                backgroundColor: '#FFF6F4',
+                border: '1px solid #EAD8D5',
+                borderRadius: '14px',
+                padding: '18px 20px'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Họ và tên</div>
+                <div style={{ fontSize: '15px', fontWeight: '700', color: '#3B2827' }}>
+                  {user?.fullName || '-'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Tên đăng nhập</div>
+                <div style={{ fontSize: '15px', fontWeight: '700', color: '#3B2827' }}>
+                  {user?.username || '-'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Email</div>
+                <div style={{ fontSize: '15px', fontWeight: '600', color: '#3B2827' }}>
+                  {user?.email || 'Chưa cập nhật'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Số điện thoại</div>
+                <div style={{ fontSize: '15px', fontWeight: '600', color: '#3B2827' }}>
+                  {user?.phone || 'Chưa cập nhật'}
+                </div>
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Địa chỉ</div>
+                <div style={{ fontSize: '15px', fontWeight: '600', color: '#3B2827' }}>
+                  {user?.address || 'Chưa cập nhật'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              backgroundColor: '#FFFDFC',
+              border: '1.5px solid #E6D5D2',
+              borderRadius: '22px',
+              padding: '28px 32px',
+              boxShadow: '0 8px 24px rgba(140, 95, 92, 0.08)'
+            }}
+          >
+            <h2
+              style={{
+                margin: '0 0 18px 0',
+                fontFamily: "'Cormorant Garamond', Georgia, serif",
+                fontSize: '26px',
+                fontWeight: '700',
+                color: '#733A3E'
+              }}
+            >
+              Đổi mật khẩu
+            </h2>
+
+            <form
+              onSubmit={handleChangePassword}
+              style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '460px' }}
+            >
+              <div>
+                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
+                  Mật khẩu hiện tại *
+                </label>
+                <input
+                  type="password"
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu hiện tại"
+                  style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', fontSize: '14px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
+                  Mật khẩu mới *
+                </label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu mới"
+                  style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', fontSize: '14px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
+                  Nhập lại mật khẩu mới *
+                </label>
+                <input
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Nhập lại mật khẩu mới"
+                  style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', fontSize: '14px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              {passwordMsg.text && (
+                <div
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: '700',
+                    color: passwordMsg.type === 'success' ? '#2F855A' : '#C53030',
+                    backgroundColor: passwordMsg.type === 'success' ? '#E6FFFA' : '#FFF5F5',
+                    border: `1px solid ${passwordMsg.type === 'success' ? '#81E6D9' : '#FEB2B2'}`,
+                    borderRadius: '10px',
+                    padding: '9px 12px'
+                  }}
+                >
+                  {passwordMsg.text}
+                </div>
+              )}
+
+              <div style={{ marginTop: '4px' }}>
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  style={{
+                    padding: '10px 26px',
+                    backgroundColor: changingPassword ? '#D6C6C4' : '#AF8383',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '999px',
+                    fontSize: '14px',
+                    fontWeight: '700',
+                    cursor: changingPassword ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  {changingPassword ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+                </button>
+              </div>
+            </form>
           </div>
         </main>
       ) : activeView === 'category' ? (
@@ -1593,7 +1868,6 @@ function UserShop({ user, onLogout }) {
               )}
             </div>
 
-            {/* DANH SÁCH SẢN PHẨM */}
             {renderProductSection()}
           </main>
         </>
@@ -1709,7 +1983,6 @@ function UserShop({ user, onLogout }) {
                 />
               </div>
 
-              {/* CHỌN PHƯƠNG THỨC THANH TOÁN COD / CHUYỂN KHOẢN + MÃ VIETQR */}
               {renderPaymentSection(buyNowTotal, buyNowTransferContent)}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
@@ -1880,7 +2153,6 @@ function UserShop({ user, onLogout }) {
                   style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
 
-                {/* CHỌN PHƯƠNG THỨC THANH TOÁN COD / CHUYỂN KHOẢN + MÃ VIETQR */}
                 {renderPaymentSection(totalCartAmount, cartTransferContent)}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
@@ -1931,6 +2203,124 @@ function UserShop({ user, onLogout }) {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL THÔNG BÁO CHỜ XÁC NHẬN ĐƠN */}
+      {orderNotice && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(59, 40, 39, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 100
+          }}
+          onClick={() => setOrderNotice(null)}
+        >
+          <div
+            style={{
+              backgroundColor: '#FFFDFC',
+              borderRadius: '20px',
+              border: '2px solid #AF8383',
+              maxWidth: '460px',
+              width: '100%',
+              padding: '28px 28px 24px 28px',
+              boxShadow: '0 14px 36px rgba(0,0,0,0.22)',
+              textAlign: 'center'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                backgroundColor: '#FEFCBF',
+                color: '#975A16',
+                border: '1px solid #F6E05E',
+                borderRadius: '999px',
+                padding: '6px 16px',
+                fontSize: '13px',
+                fontWeight: '700',
+                marginBottom: '12px'
+              }}
+            >
+              <span>⏳</span>
+              <span>Chờ xác nhận đơn</span>
+            </div>
+
+            <h3
+              style={{
+                margin: '0 0 8px 0',
+                color: '#733A3E',
+                fontSize: '23px',
+                fontFamily: "'Playfair Display', Georgia, serif"
+              }}
+            >
+              Đặt hàng thành công{orderNotice.maDh ? ` (#${orderNotice.maDh})` : ''}!
+            </h3>
+
+            <p style={{ margin: '0 0 16px 0', fontSize: '14px', color: '#5C4341', lineHeight: 1.55 }}>
+              {orderNotice.paymentMethod === 'Chuyển khoản'
+                ? 'Đơn hàng của bạn đang ở trạng thái chờ xác nhận. Cửa hàng sẽ kiểm tra chuyển khoản và sớm liên hệ giao hàng cho bạn!'
+                : 'Đơn hàng của bạn đang ở trạng thái chờ xác nhận. Cửa hàng sẽ sớm liên hệ và giao hàng cho bạn!'}
+            </p>
+
+            <div
+              style={{
+                backgroundColor: '#FFF6F4',
+                border: '1px solid #E6D5D2',
+                borderRadius: '12px',
+                padding: '14px 16px',
+                textAlign: 'left',
+                fontSize: '13.5px',
+                color: '#4B3635',
+                lineHeight: 1.65,
+                marginBottom: '20px'
+              }}
+            >
+              <div>
+                <strong>Sản phẩm:</strong> {orderNotice.summary}
+              </div>
+              <div>
+                <strong>Tổng tiền:</strong>{' '}
+                <strong style={{ color: '#DB5898' }}>
+                  {Number(orderNotice.total).toLocaleString('vi-VN')} VND
+                </strong>
+              </div>
+              <div>
+                <strong>Thanh toán:</strong> {orderNotice.paymentMethod}
+              </div>
+              <div>
+                <strong>Người nhận:</strong> {orderNotice.customerName} ({orderNotice.customerPhone})
+              </div>
+              <div>
+                <strong>Địa chỉ giao:</strong> {orderNotice.shippingAddress}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOrderNotice(null)}
+              style={{
+                minWidth: '140px',
+                padding: '10px 28px',
+                backgroundColor: '#AF8383',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '999px',
+                fontSize: '15px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              Đã hiểu
+            </button>
           </div>
         </div>
       )}

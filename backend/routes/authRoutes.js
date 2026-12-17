@@ -68,7 +68,6 @@ router.post('/signup', async (req, res) => {
     });
   }
 
-  // Nếu người dùng nhập dạng email thì tách phần trước @ làm ten_dang_nhap và lưu cả email
   const isEmail = rawLogin.includes('@');
   const tenDangNhap = isEmail ? rawLogin.split('@')[0].trim() : rawLogin;
   const email = isEmail ? rawLogin : null;
@@ -111,6 +110,54 @@ router.post('/signup', async (req, res) => {
     console.error('Signup failed:', error);
     return res.status(500).json({
       message: error.sqlMessage || 'Lỗi khi đăng ký tài khoản.'
+    });
+  }
+});
+
+// Đổi mật khẩu người dùng
+router.put('/change-password', async (req, res) => {
+  const userId = req.body.userId ? Number(req.body.userId) : null;
+  const oldPassword = typeof req.body.oldPassword === 'string' ? req.body.oldPassword : '';
+  const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!userId || !oldPassword || !newPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới!'
+    });
+  }
+
+  try {
+    const [rows] = await db.query(
+      'SELECT ma_nd, mat_khau FROM NGUOIDUNG WHERE ma_nd = ? LIMIT 1',
+      [userId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy tài khoản người dùng!'
+      });
+    }
+
+    if (rows[0].mat_khau !== oldPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu hiện tại không chính xác!'
+      });
+    }
+
+    await db.query('UPDATE NGUOIDUNG SET mat_khau = ? WHERE ma_nd = ?', [newPassword, userId]);
+
+    return res.json({
+      success: true,
+      message: 'Đổi mật khẩu thành công!'
+    });
+  } catch (error) {
+    console.error('Change password failed:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.sqlMessage || 'Không thể đổi mật khẩu lúc này.'
     });
   }
 });
