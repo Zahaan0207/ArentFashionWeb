@@ -114,6 +114,94 @@ router.post('/signup', async (req, res) => {
   }
 });
 
+// Cập nhật thông tin tài khoản người dùng
+router.put('/profile', async (req, res) => {
+  const userId = req.body.userId ? Number(req.body.userId) : null;
+  const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+  const fullName = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : '';
+  const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() : '';
+  const address = typeof req.body.address === 'string' ? req.body.address.trim() : '';
+
+  if (!userId || !username || !fullName) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng nhập đầy đủ Tên đăng nhập và Họ và tên!'
+    });
+  }
+
+  if (phone && !PHONE_REGEX.test(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!'
+    });
+  }
+
+  try {
+    const [existingUser] = await db.query(
+      'SELECT ma_nd FROM NGUOIDUNG WHERE ma_nd = ? LIMIT 1',
+      [userId]
+    );
+    if (existingUser.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy tài khoản người dùng!'
+      });
+    }
+
+    const [duplicate] = await db.query(
+      `SELECT ma_nd FROM NGUOIDUNG
+       WHERE ma_nd != ? AND (ten_dang_nhap = ? OR (? != '' AND dien_thoai = ?))
+       LIMIT 1`,
+      [userId, username, phone, phone]
+    );
+    if (duplicate.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Tên đăng nhập hoặc Số điện thoại đã được sử dụng bởi tài khoản khác!'
+      });
+    }
+
+    await db.query(
+      `UPDATE NGUOIDUNG
+       SET ten_dang_nhap = ?, ho_ten = ?, dien_thoai = ?, dia_chi = ?
+       WHERE ma_nd = ?`,
+      [username, fullName, phone, address, userId]
+    );
+
+    const [rows] = await db.query(
+      `SELECT nd.ma_nd, nd.ho_ten, nd.ten_dang_nhap, nd.email,
+              nd.dien_thoai, nd.dia_chi, vt.ten_vaitro
+       FROM NGUOIDUNG nd
+       INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
+       WHERE nd.ma_nd = ?
+       LIMIT 1`,
+      [userId]
+    );
+    const updated = rows[0];
+
+    return res.json({
+      success: true,
+      message: 'Cập nhật thông tin tài khoản thành công!',
+      user: {
+        id: updated.ma_nd,
+        username: updated.ten_dang_nhap,
+        email: updated.email || '',
+        fullName: updated.ho_ten,
+        phone: updated.dien_thoai || '',
+        address: updated.dia_chi || '',
+        role: updated.ten_vaitro === 'Admin' ? 'admin' : 'user',
+        roleName: updated.ten_vaitro
+      }
+    });
+  } catch (error) {
+    console.error('Update profile failed:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.sqlMessage || 'Không thể cập nhật thông tin lúc này.'
+    });
+  }
+});
+
 // Đổi mật khẩu người dùng
 router.put('/change-password', async (req, res) => {
   const userId = req.body.userId ? Number(req.body.userId) : null;

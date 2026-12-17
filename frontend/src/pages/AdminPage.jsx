@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import API from '../api/axios';
 import logoImg from '../../Pictures/logo.png';
+import BackButton from '../components/BackButton';
 
 const STATUS_OPTIONS = [
   { value: 1, label: 'Đang bán' },
@@ -895,12 +896,7 @@ function AdminPage({ user, onLogout }) {
                 </p>
               </div>
               {activeMenu !== 'dashboard' && (
-                <button
-                  onClick={() => setActiveMenu('dashboard')}
-                  style={{ padding: '8px 16px', backgroundColor: '#FFFDFC', color: '#8A6562', border: '1px solid #D9C3BF', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '13px' }}
-                >
-                  ← Trở về trang trước
-                </button>
+                <BackButton onClick={() => setActiveMenu('dashboard')} title="Trở về tổng quan" />
               )}
             </header>
 

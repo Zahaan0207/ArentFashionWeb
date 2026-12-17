@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import API from '../api/axios';
+import BackButton from '../components/BackButton';
 import logoImg from '../../Pictures/logo.png';
 import sampleDressImg from '../../Pictures/DDCAK.jpg';
 import heroCardImg from '../assets/figma/hero-card.png';
@@ -75,7 +76,7 @@ const getOrderStatusMeta = (status) => {
   }
 };
 
-function UserShop({ user, onLogout }) {
+function UserShop({ user, onLogout, onUserUpdate }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -108,10 +109,19 @@ function UserShop({ user, onLogout }) {
   const [orderNotice, setOrderNotice] = useState(null);
 
   // State Profile (Thông tin tài khoản)
+  const [profileUsername, setProfileUsername] = useState(user?.username || '');
   const [profileName, setProfileName] = useState(user?.fullName || '');
   const [profilePhone, setProfilePhone] = useState(user?.phone || '');
   const [profileAddress, setProfileAddress] = useState(user?.address || '');
+  const [editingProfileFields, setEditingProfileFields] = useState({
+    username: false,
+    fullName: false,
+    phone: false,
+    address: false
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
+  const profileInputRefs = useRef({});
 
   // State Đổi mật khẩu
   const [oldPassword, setOldPassword] = useState('');
@@ -239,6 +249,16 @@ function UserShop({ user, onLogout }) {
     setSelectedProduct(null);
     setActiveView('profile');
     setOpenDropdown(null);
+    setProfileUsername(user?.username || '');
+    setProfileName(user?.fullName || '');
+    setProfilePhone(user?.phone || '');
+    setProfileAddress(user?.address || '');
+    setEditingProfileFields({
+      username: false,
+      fullName: false,
+      phone: false,
+      address: false
+    });
     setProfileMsg('');
     setOldPassword('');
     setNewPassword('');
@@ -246,6 +266,19 @@ function UserShop({ user, onLogout }) {
     setPasswordMsg({ type: '', text: '' });
     fetchMyOrders();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleEnableProfileEdit = (fieldKey) => {
+    setProfileMsg('');
+    setEditingProfileFields((prev) => ({ ...prev, [fieldKey]: true }));
+    setTimeout(() => {
+      const inputEl = profileInputRefs.current[fieldKey];
+      if (inputEl) {
+        inputEl.focus();
+        const len = inputEl.value?.length || 0;
+        inputEl.setSelectionRange?.(len, len);
+      }
+    }, 0);
   };
 
   const handleOpenOrders = (tabKey = 'all') => {
@@ -257,18 +290,67 @@ function UserShop({ user, onLogout }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSaveProfileInfo = (e) => {
+  const isAnyProfileEditing = Object.values(editingProfileFields).some(Boolean);
+
+  const handleSaveProfileInfo = async (e) => {
     e.preventDefault();
-    if (!profileName.trim()) {
-      return setProfileMsg('Họ và tên không được để trống!');
+    if (!isAnyProfileEditing) {
+      return setProfileMsg('Vui lòng bấm biểu tượng cây bút để chỉnh sửa thông tin trước khi lưu!');
     }
-    if (profilePhone.trim() && !PHONE_REGEX.test(profilePhone.trim())) {
+    const cleanUsername = profileUsername.trim();
+    const cleanName = profileName.trim();
+    const cleanPhone = profilePhone.trim();
+    const cleanAddress = profileAddress.trim();
+
+    if (!cleanUsername || !cleanName) {
+      return setProfileMsg('Tên đăng nhập và Họ và tên không được để trống!');
+    }
+    if (cleanPhone && !PHONE_REGEX.test(cleanPhone)) {
       return setProfileMsg('Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!');
     }
-    setCustomerName(profileName.trim());
-    setCustomerPhone(profilePhone.trim());
-    setShippingAddress(profileAddress.trim());
-    setProfileMsg('Đã lưu thông tin tài khoản!');
+
+    setSavingProfile(true);
+    setProfileMsg('');
+    try {
+      let updatedUser = {
+        ...user,
+        username: cleanUsername,
+        fullName: cleanName,
+        phone: cleanPhone,
+        address: cleanAddress
+      };
+
+      if (user?.id) {
+        const res = await API.put('/api/auth/profile', {
+          userId: user.id,
+          username: cleanUsername,
+          fullName: cleanName,
+          phone: cleanPhone,
+          address: cleanAddress
+        });
+        if (res.data?.user) {
+          updatedUser = res.data.user;
+        }
+      }
+
+      if (onUserUpdate) {
+        onUserUpdate(updatedUser);
+      }
+      setCustomerName(updatedUser.fullName || updatedUser.username || '');
+      setCustomerPhone(updatedUser.phone || '');
+      setShippingAddress(updatedUser.address || '');
+      setEditingProfileFields({
+        username: false,
+        fullName: false,
+        phone: false,
+        address: false
+      });
+      setProfileMsg('Đã lưu thông tin tài khoản!');
+    } catch (err) {
+      setProfileMsg(err.response?.data?.message || 'Không thể lưu thông tin tài khoản!');
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handleChangePassword = async (e) => {
@@ -544,33 +626,6 @@ function UserShop({ user, onLogout }) {
       setSubmittingOrder(false);
     }
   };
-
-  // Nút quay lại màu hồng dùng chung theo đúng mẫu
-  const renderBackButton = (onClick, titleText = 'Quay lại') => (
-    <button
-      type="button"
-      onClick={onClick}
-      title={titleText}
-      aria-label={titleText}
-      style={{
-        width: '68px',
-        height: '38px',
-        borderRadius: '999px',
-        border: 'none',
-        backgroundColor: '#F89AA8',
-        color: '#FFFFFF',
-        cursor: 'pointer',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: '0 4px 12px rgba(248, 154, 168, 0.4)'
-      }}
-    >
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
-      </svg>
-    </button>
-  );
 
   const renderPaymentSection = (amount, transferContent) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
@@ -1002,10 +1057,10 @@ function UserShop({ user, onLogout }) {
       {selectedProduct ? (
         <main style={{ width: '100%', maxWidth: '1320px', margin: '0 auto', padding: '24px 28px 72px 28px', boxSizing: 'border-box', flex: 1 }}>
           <div style={{ marginBottom: '22px' }}>
-            {renderBackButton(
-              () => setSelectedProduct(null),
-              activeView === 'category' ? `Quay lại ${selectedCategory}` : 'Quay lại danh sách sản phẩm'
-            )}
+            <BackButton
+              onClick={() => setSelectedProduct(null)}
+              title={activeView === 'category' ? `Quay lại ${selectedCategory}` : 'Quay lại danh sách sản phẩm'}
+            />
           </div>
 
           <div style={{ display: 'flex', gap: '48px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -1189,7 +1244,7 @@ function UserShop({ user, onLogout }) {
         /* ==================== GIAO DIỆN PROFILE ==================== */
         <main style={{ width: '100%', maxWidth: '1060px', margin: '0 auto', padding: '24px 24px 72px 24px', boxSizing: 'border-box', flex: 1 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
-            {renderBackButton(handleGoHome, 'Quay lại Trang chủ')}
+            <BackButton onClick={handleGoHome} title="Quay lại Trang chủ" />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingLeft: '46px' }}>
               <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1203,23 +1258,76 @@ function UserShop({ user, onLogout }) {
           <div style={{ backgroundColor: '#F6E8DA', border: '3px solid #AF8888', borderRadius: '30px', padding: '32px 34px', boxShadow: '0 8px 22px rgba(95, 68, 65, 0.16)', display: 'flex', gap: '34px', flexWrap: 'wrap', alignItems: 'stretch' }}>
             <form onSubmit={handleSaveProfileInfo} style={{ flex: '1 1 310px', display: 'flex', flexDirection: 'column', gap: '16px', paddingRight: '26px', borderRight: '1.5px solid #B99795' }}>
               {[
-                { label: 'Tên đăng nhập', value: user?.username || '', readOnly: true },
-                { label: 'Họ và tên', value: profileName, onChange: (e) => setProfileName(e.target.value) },
-                { label: 'Số điện thoại', value: profilePhone, onChange: (e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, 10)) },
-                { label: 'Địa chỉ', value: profileAddress, onChange: (e) => setProfileAddress(e.target.value) }
-              ].map((field) => (
-                <div key={field.label} style={{ backgroundColor: '#FFFFFF', borderRadius: '999px', padding: '10px 18px', display: 'flex', alignItems: 'center', gap: '10px', boxShadow: '0 2px 6px rgba(95, 68, 65, 0.06)' }}>
-                  <input
-                    type="text"
-                    readOnly={field.readOnly}
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={field.label}
-                    style={{ flex: 1, border: 'none', outline: 'none', backgroundColor: 'transparent', fontSize: '14px', color: field.readOnly ? '#8A6562' : '#4B3635', fontWeight: '600' }}
-                  />
-                  <span style={{ color: '#9E5860', fontSize: '14px', flexShrink: 0 }} title={field.label}>✎</span>
-                </div>
-              ))}
+                { key: 'username', label: 'Tên đăng nhập', value: profileUsername, onChange: (e) => setProfileUsername(e.target.value) },
+                { key: 'fullName', label: 'Họ và tên', value: profileName, onChange: (e) => setProfileName(e.target.value) },
+                { key: 'phone', label: 'Số điện thoại', value: profilePhone, onChange: (e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, 10)) },
+                { key: 'address', label: 'Địa chỉ', value: profileAddress, onChange: (e) => setProfileAddress(e.target.value) }
+              ].map((field) => {
+                const isEditing = editingProfileFields[field.key];
+                return (
+                  <div
+                    key={field.key}
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: '999px',
+                      padding: '10px 14px 10px 18px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      border: isEditing ? '1.5px solid #AF8383' : '1.5px solid transparent',
+                      boxShadow: isEditing
+                        ? '0 0 0 3px rgba(175, 131, 131, 0.16)'
+                        : '0 2px 6px rgba(95, 68, 65, 0.06)',
+                      transition: 'border-color 0.2s ease, box-shadow 0.2s ease'
+                    }}
+                  >
+                    <input
+                      ref={(el) => {
+                        profileInputRefs.current[field.key] = el;
+                      }}
+                      type="text"
+                      className="arent-profile-input"
+                      readOnly={!isEditing}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder={field.label}
+                      style={{
+                        flex: 1,
+                        border: 'none',
+                        outline: 'none',
+                        boxShadow: 'none',
+                        backgroundColor: 'transparent',
+                        fontSize: '14px',
+                        color: isEditing ? '#2B1E1D' : '#6A5351',
+                        fontWeight: '600',
+                        cursor: isEditing ? 'text' : 'default'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleEnableProfileEdit(field.key)}
+                      title={isEditing ? `Đang chỉnh sửa ${field.label}` : `Chỉnh sửa ${field.label}`}
+                      aria-label={`Chỉnh sửa ${field.label}`}
+                      style={{
+                        background: isEditing ? '#F6E8DA' : 'none',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: '28px',
+                        height: '28px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: isEditing ? '#733A3E' : '#9E5860',
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                        flexShrink: 0
+                      }}
+                    >
+                      ✎
+                    </button>
+                  </div>
+                );
+              })}
 
               {profileMsg && (
                 <div style={{ fontSize: '12.5px', fontWeight: '700', color: profileMsg.includes('Đã lưu') ? '#2F855A' : '#C53030', textAlign: 'center' }}>
@@ -1228,8 +1336,23 @@ function UserShop({ user, onLogout }) {
               )}
 
               <div style={{ display: 'flex', justifyContent: 'center', marginTop: '6px' }}>
-                <button type="submit" style={{ minWidth: '150px', padding: '10px 28px', borderRadius: '999px', border: 'none', backgroundColor: '#C99594', color: '#FFFFFF', fontSize: '15px', fontWeight: '700', cursor: 'pointer' }}>
-                  Lưu
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  style={{
+                    minWidth: '150px',
+                    padding: '10px 28px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    backgroundColor: savingProfile ? '#D6C6C4' : isAnyProfileEditing ? '#AF8383' : '#C99594',
+                    color: '#FFFFFF',
+                    fontSize: '15px',
+                    fontWeight: '700',
+                    cursor: savingProfile ? 'not-allowed' : 'pointer',
+                    opacity: isAnyProfileEditing ? 1 : 0.85
+                  }}
+                >
+                  {savingProfile ? 'Đang lưu...' : 'Lưu'}
                 </button>
               </div>
             </form>
@@ -1306,7 +1429,7 @@ function UserShop({ user, onLogout }) {
         /* ==================== GIAO DIỆN ĐƠN ĐÃ ĐẶT ==================== */
         <main style={{ width: '100%', maxWidth: '1060px', margin: '0 auto', padding: '24px 24px 72px 24px', boxSizing: 'border-box', flex: 1 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
-            {renderBackButton(handleOpenProfile, 'Quay lại Profile')}
+            <BackButton onClick={handleOpenProfile} title="Quay lại Profile" />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingLeft: '46px' }}>
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

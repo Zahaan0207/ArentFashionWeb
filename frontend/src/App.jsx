@@ -59,7 +59,7 @@ function App() {
     return <AdminPage user={currentUser} onLogout={handleLogout} />;
   }
 
-  return <UserShop user={currentUser} onLogout={handleLogout} />;
+  return <UserShop user={currentUser} onLogout={handleLogout} onUserUpdate={handleLoginSuccess} />;
 }
 
 export default App;

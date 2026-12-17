@@ -1,3 +1,5 @@
+import BackButton from '../../components/BackButton';
+
 function CategoryPageLayout({
   categoryKey,
   title,
@@ -45,25 +47,7 @@ function CategoryPageLayout({
           marginBottom: '20px'
         }}
       >
-        <button
-          type="button"
-          onClick={onGoHome}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#5C4341',
-            fontSize: '14px',
-            fontWeight: '700',
-            cursor: 'pointer',
-            padding: '6px 0',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>←</span>
-          <span>Quay lại Trang chủ</span>
-        </button>
+        <BackButton onClick={onGoHome} title="Quay lại Trang chủ" />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '13px', fontWeight: '600', color: '#735754' }}>Sắp xếp:</span>

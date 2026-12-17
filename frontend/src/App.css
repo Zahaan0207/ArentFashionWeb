@@ -17,7 +17,8 @@
   font-size: 13px;
 }
 
-.arent-nav-search:focus {
+.arent-nav-search:focus,
+.arent-profile-input:focus {
   box-shadow: none !important;
 }
 
