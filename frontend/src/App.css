@@ -74,31 +74,98 @@
 .arent-hero-layout {
   display: flex;
   align-items: stretch;
-  gap: 20px;
+  gap: 16px;
+}
+
+.arent-hero-collage {
+  flex: 1;
+  position: relative;
+  min-height: 575px;
+  overflow: hidden;
+}
+
+.arent-floral-tl {
+  position: absolute;
+  top: 8px;
+  left: 4px;
+  width: 28%;
+  max-width: 270px;
+  height: auto;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.arent-floral-br {
+  position: absolute;
+  bottom: 8px;
+  right: 4px;
+  width: 28%;
+  max-width: 270px;
+  height: auto;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .arent-category-item {
   background: transparent;
   border: none;
-  padding: 6px 10px;
+  padding: 4px 6px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 1;
   transition: transform 0.2s ease;
 }
 
 .arent-category-item:hover {
-  transform: translateY(-4px) scale(1.03);
+  transform: translateX(-50%) translateY(-4px) scale(1.03);
+}
+
+.arent-cat-crown {
+  left: 38.5%;
+  bottom: 65%;
+}
+
+.arent-cat-dress {
+  left: 66.5%;
+  bottom: 65%;
+}
+
+.arent-cat-jewelry {
+  left: 26%;
+  bottom: 35%;
+}
+
+.arent-cat-hair {
+  left: 51%;
+  bottom: 35%;
+}
+
+.arent-cat-clutch {
+  left: 75.5%;
+  bottom: 35%;
+}
+
+.arent-cat-shoes {
+  left: 35.5%;
+  bottom: 4.5%;
+}
+
+.arent-cat-fan {
+  left: 60.5%;
+  bottom: 4.5%;
 }
 
 .arent-category-label {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-weight: 700;
-  font-size: 20px;
-  letter-spacing: 0.8px;
-  color: #6F3A3D;
-  margin-top: 2px;
+  font-weight: 600;
+  font-size: clamp(14px, 1.35vw, 19px);
+  letter-spacing: 0.9px;
+  color: #5E2E30;
+  margin-top: 6px;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -110,6 +177,11 @@
     align-items: center;
   }
 
+  .arent-hero-collage {
+    width: 100%;
+    max-width: 960px;
+  }
+
   .arent-product-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 32px;
@@ -119,6 +191,31 @@
 @media (max-width: 768px) {
   .grid-3-cols {
     grid-template-columns: 1fr !important;
+  }
+
+  .arent-hero-collage {
+    min-height: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px 20px;
+    padding: 16px 8px;
+  }
+
+  .arent-floral-tl,
+  .arent-floral-br {
+    opacity: 0.28;
+    width: 160px;
+  }
+
+  .arent-category-item {
+    position: static;
+    transform: none;
+    width: 42%;
+  }
+
+  .arent-category-item:hover {
+    transform: translateY(-4px) scale(1.03);
   }
 
   .arent-product-grid {

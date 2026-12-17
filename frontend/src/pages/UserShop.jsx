@@ -1272,123 +1272,72 @@ function UserShop({ user, onLogout }) {
                 />
               </div>
 
-              <div
-                style={{
-                  flex: 1,
-                  position: 'relative',
-                  minHeight: '550px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                  padding: '22px 24px 24px 24px',
-                  overflow: 'hidden'
-                }}
-              >
-                <img
-                  src={floralTlImg}
-                  alt=""
-                  style={{
-                    position: 'absolute',
-                    top: '8px',
-                    left: '0',
-                    width: 'min(235px, 26%)',
-                    height: 'auto',
-                    pointerEvents: 'none',
-                    zIndex: 0
-                  }}
-                />
+              <div className="arent-hero-collage">
+                <img src={floralTlImg} alt="" className="arent-floral-tl" />
+                <img src={floralBrImg} alt="" className="arent-floral-br" />
 
-                <img
-                  src={floralBrImg}
-                  alt=""
-                  style={{
-                    position: 'absolute',
-                    bottom: '8px',
-                    right: '0',
-                    width: 'min(235px, 26%)',
-                    height: 'auto',
-                    pointerEvents: 'none',
-                    zIndex: 0
-                  }}
-                />
-
-                {/* HÀNG 1: VƯƠNG MIỆN & TRANG PHỤC */}
-                <div
-                  style={{
-                    position: 'relative',
-                    zIndex: 1,
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'flex-end',
-                    gap: 'clamp(28px, 5vw, 84px)',
-                    paddingLeft: 'min(150px, 16%)',
-                    paddingRight: 'min(48px, 5%)'
-                  }}
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-crown"
+                  onClick={() => handleSelectCategory('Vương miện')}
                 >
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Vương miện')}>
-                    <img src={catCrownImg} alt="Vương miện" style={{ width: 'clamp(124px, 13vw, 176px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">VƯƠNG MIỆN</span>
-                  </button>
+                  <img src={catCrownImg} alt="Vương miện" style={{ width: 'clamp(118px, 12.5vw, 174px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">VƯƠNG MIỆN</span>
+                </button>
 
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Trang phục')}>
-                    <img src={catDressImg} alt="Trang phục" style={{ width: 'clamp(108px, 11vw, 144px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">TRANG PHỤC</span>
-                  </button>
-                </div>
-
-                {/* HÀNG 2: TRANG SỨC, CÀI TÓC, VÍ CẦM TAY */}
-                <div
-                  style={{
-                    position: 'relative',
-                    zIndex: 1,
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'flex-end',
-                    gap: 'clamp(16px, 3vw, 48px)',
-                    paddingLeft: 'min(128px, 14%)',
-                    paddingRight: 'min(128px, 14%)'
-                  }}
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-dress"
+                  onClick={() => handleSelectCategory('Trang phục')}
                 >
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Trang sức')}>
-                    <img src={catJewelryImg} alt="Trang sức" style={{ width: 'clamp(112px, 11.5vw, 152px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">TRANG SỨC</span>
-                  </button>
+                  <img src={catDressImg} alt="Trang phục" style={{ width: 'clamp(104px, 10.5vw, 144px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">TRANG PHỤC</span>
+                </button>
 
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Cài tóc')}>
-                    <img src={catHairCombImg} alt="Cài tóc" style={{ width: 'clamp(124px, 12.5vw, 168px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">CÀI TÓC</span>
-                  </button>
-
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Ví cầm tay')}>
-                    <img src={catClutchImg} alt="Ví cầm tay" style={{ width: 'clamp(104px, 10.5vw, 138px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">VÍ CẦM TAY</span>
-                  </button>
-                </div>
-
-                {/* HÀNG 3: GIÀY & PHỤ KIỆN */}
-                <div
-                  style={{
-                    position: 'relative',
-                    zIndex: 1,
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'flex-end',
-                    gap: 'clamp(28px, 5vw, 88px)',
-                    paddingLeft: 'min(48px, 5%)',
-                    paddingRight: 'min(155px, 17%)'
-                  }}
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-jewelry"
+                  onClick={() => handleSelectCategory('Trang sức')}
                 >
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Giày')}>
-                    <img src={catShoesImg} alt="Giày" style={{ width: 'clamp(114px, 11.5vw, 150px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">GIÀY</span>
-                  </button>
+                  <img src={catJewelryImg} alt="Trang sức" style={{ width: 'clamp(108px, 11vw, 152px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">TRANG SỨC</span>
+                </button>
 
-                  <button type="button" className="arent-category-item" onClick={() => handleSelectCategory('Phụ kiện')}>
-                    <img src={catFanImg} alt="Phụ kiện" style={{ width: 'clamp(110px, 11vw, 146px)', height: 'auto', objectFit: 'contain' }} />
-                    <span className="arent-category-label">PHỤ KIỆN</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-hair"
+                  onClick={() => handleSelectCategory('Cài tóc')}
+                >
+                  <img src={catHairCombImg} alt="Cài tóc" style={{ width: 'clamp(120px, 12.5vw, 172px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">CÀI TÓC</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-clutch"
+                  onClick={() => handleSelectCategory('Ví cầm tay')}
+                >
+                  <img src={catClutchImg} alt="Ví cầm tay" style={{ width: 'clamp(98px, 10vw, 138px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">VÍ CẦM TAY</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-shoes"
+                  onClick={() => handleSelectCategory('Giày')}
+                >
+                  <img src={catShoesImg} alt="Giày" style={{ width: 'clamp(112px, 11.5vw, 154px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">GIÀY</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="arent-category-item arent-cat-fan"
+                  onClick={() => handleSelectCategory('Phụ kiện')}
+                >
+                  <img src={catFanImg} alt="Phụ kiện" style={{ width: 'clamp(108px, 11vw, 148px)', height: 'auto', objectFit: 'contain' }} />
+                  <span className="arent-category-label">PHỤ KIỆN</span>
+                </button>
               </div>
             </div>
           </section>
