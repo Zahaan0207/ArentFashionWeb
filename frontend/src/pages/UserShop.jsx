@@ -28,6 +28,49 @@ const ALL_ACCESSORY_MATCHES = [
   'phụ kiện'
 ];
 const JEWELRY_MATCHES = ['trang sức', 'dây chuyền', 'bông tai', 'lắc'];
+const CATEGORY_META = {
+  'Tất cả': {
+    title: 'TẤT CẢ SẢN PHẨM',
+    subtitle: 'Toàn bộ bộ sưu tập váy dạ hội & phụ kiện cao cấp tại Arent Fashion',
+    img: catDressImg
+  },
+  'Vương miện': {
+    title: 'VƯƠNG MIỆN',
+    subtitle: 'Vương miện đính đá, ngọc trai sang trọng chuẩn hoàng gia',
+    img: catCrownImg
+  },
+  'Trang phục': {
+    title: 'TRANG PHỤC',
+    subtitle: 'Váy dạ hội, đầm công chúa thiết kế tinh xảo tôn dáng',
+    img: catDressImg
+  },
+  'Trang sức': {
+    title: 'TRANG SỨC',
+    subtitle: 'Dây chuyền, bông tai & trang sức ngọc trai lấp lánh',
+    img: catJewelryImg
+  },
+  'Cài tóc': {
+    title: 'CÀI TÓC',
+    subtitle: 'Lược cài, kẹp hoa thủ công tô điểm mái tóc dịu dàng',
+    img: catHairCombImg
+  },
+  'Ví cầm tay': {
+    title: 'VÍ CẦM TAY',
+    subtitle: 'Ví cầm tay dự tiệc đính hoa & ngọc trai kiêu sa',
+    img: catClutchImg
+  },
+  Giày: {
+    title: 'GIÀY',
+    subtitle: 'Giày cao gót ren hoa thanh lịch cho buổi tiệc hoàn hảo',
+    img: catShoesImg
+  },
+  'Phụ kiện': {
+    title: 'PHỤ KIỆN',
+    subtitle: 'Quạt ren & phụ kiện dự tiệc phong cách Rococo tinh tế',
+    img: catFanImg
+  }
+};
+const CATEGORY_TABS = ['Tất cả', 'Vương miện', 'Trang phục', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
 const SIZE_OPTIONS = ['S', 'M', 'L'];
 const SHOE_SIZE_OPTIONS = ['35', '36', '37', '38', '39'];
 const PHONE_REGEX = /^0\d{9}$/;
@@ -38,6 +81,8 @@ function UserShop({ user, onLogout }) {
   const [loadError, setLoadError] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
+  const [activeView, setActiveView] = useState('home'); // 'home' | 'category'
+  const [sortBy, setSortBy] = useState('default'); // 'default' | 'price-asc' | 'price-desc'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tất cả');
 
@@ -104,13 +149,28 @@ function UserShop({ user, onLogout }) {
     return matchKeyword && matchCategory;
   });
 
+  const displayedProducts = [...filteredProducts].sort((a, b) => {
+    if (sortBy === 'price-asc') return Number(a.gia_ban) - Number(b.gia_ban);
+    if (sortBy === 'price-desc') return Number(b.gia_ban) - Number(a.gia_ban);
+    return Number(a.ma_sp) - Number(b.ma_sp);
+  });
+
+  const handleGoHome = () => {
+    setSelectedProduct(null);
+    setActiveView('home');
+    setSelectedCategory('Tất cả');
+    setSortBy('default');
+    setOpenDropdown(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSelectCategory = (cat) => {
     setSelectedProduct(null);
     setSelectedCategory(cat);
+    setActiveView('category');
+    setSortBy('default');
     setOpenDropdown(null);
-    setTimeout(() => {
-      featuredRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 40);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const isShoeProduct = (item) =>
@@ -293,6 +353,190 @@ function UserShop({ user, onLogout }) {
   const mainImageSrc = gallery[activeImageIndex] || gallery[0];
   const thumbnailIndices = [0, 1, 2].filter((idx) => idx !== activeImageIndex);
 
+  const activeCategoryMeta = CATEGORY_META[selectedCategory] || CATEGORY_META['Tất cả'];
+
+  const renderProductSection = () => {
+    if (loading) {
+      return <p style={{ textAlign: 'center', color: '#735754', fontSize: '16px' }}>Đang tải bộ sưu tập...</p>;
+    }
+    if (loadError) {
+      return (
+        <div style={{ backgroundColor: '#FFFDFC', padding: '32px', border: '1px solid #DFC9C5', borderRadius: '16px', textAlign: 'center', color: '#A94442' }}>
+          <p style={{ margin: '0 0 12px 0' }}>{loadError}</p>
+          <button
+            type="button"
+            onClick={fetchProducts}
+            style={{
+              backgroundColor: '#AF8383',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '999px',
+              padding: '8px 20px',
+              cursor: 'pointer',
+              fontWeight: '600'
+            }}
+          >
+            Thử lại
+          </button>
+        </div>
+      );
+    }
+    if (displayedProducts.length === 0) {
+      return (
+        <div style={{ backgroundColor: '#FFFDFC', padding: '44px 24px', border: '1px solid #E5CECB', borderRadius: '18px', textAlign: 'center', color: '#735754' }}>
+          <p style={{ margin: '0 0 14px 0', fontSize: '16px' }}>
+            Chưa có sản phẩm phù hợp với "{selectedCategory !== 'Tất cả' ? selectedCategory : searchTerm}".
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategory('Tất cả');
+              setSearchTerm('');
+            }}
+            style={{
+              backgroundColor: '#AF8383',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '999px',
+              padding: '9px 22px',
+              cursor: 'pointer',
+              fontWeight: '600'
+            }}
+          >
+            Xem tất cả mẫu
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <section className="arent-product-grid">
+        {displayedProducts.map((item) => {
+          const isInactive = Number(item.trang_thai) === 0;
+
+          return (
+            <article
+              key={item.ma_sp}
+              className="arent-product-card"
+              onClick={() => openProductDetail(item)}
+            >
+              <div>
+                <div style={{ padding: '12px 12px 0 12px' }}>
+                  <div
+                    style={{
+                      width: '100%',
+                      aspectRatio: '3 / 4',
+                      overflow: 'hidden',
+                      borderRadius: '12px',
+                      backgroundColor: '#FAF5F0',
+                      position: 'relative'
+                    }}
+                  >
+                    <img
+                      className="arent-product-img"
+                      src={item.hinh_anh || sampleDressImg}
+                      alt={item.ten_sp}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== sampleDressImg) {
+                          e.currentTarget.src = sampleDressImg;
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                    {item.ten_danh_muc && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: '10px',
+                          left: '10px',
+                          backgroundColor: 'rgba(255, 250, 246, 0.9)',
+                          color: '#6F3A3D',
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          backdropFilter: 'blur(4px)',
+                          boxShadow: '0 2px 6px rgba(75, 54, 53, 0.12)'
+                        }}
+                      >
+                        {item.ten_danh_muc}
+                      </span>
+                    )}
+                    {isInactive && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: '10px',
+                          right: '10px',
+                          backgroundColor: 'rgba(197, 48, 48, 0.92)',
+                          color: '#FFFFFF',
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '11px',
+                          fontWeight: '700'
+                        }}
+                      >
+                        Ngừng bán
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <h3
+                  style={{
+                    margin: '16px 18px 12px 18px',
+                    fontFamily: "'Playfair Display', Georgia, serif",
+                    fontSize: '17px',
+                    fontWeight: '600',
+                    textAlign: 'center',
+                    color: '#4B3635',
+                    lineHeight: 1.4,
+                    minHeight: '46px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {item.ten_sp}
+                </h3>
+              </div>
+
+              <div
+                style={{
+                  margin: '0 16px 16px 16px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid #F3E5E3',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px'
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '17px',
+                    fontWeight: '800',
+                    color: '#C84B82'
+                  }}
+                >
+                  {Number(item.gia_ban).toLocaleString('vi-VN')} VND
+                </span>
+                <span className="arent-product-cta">
+                  {isInactive ? 'Xem mẫu' : 'Mua ngay'}
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+    );
+  };
+
   return (
     <div
       style={{
@@ -326,10 +570,8 @@ function UserShop({ user, onLogout }) {
           <button
             type="button"
             onClick={() => {
-              setSelectedProduct(null);
               setSearchTerm('');
-              setSelectedCategory('Tất cả');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              handleGoHome();
             }}
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
             title="Trang chủ Arent Fashion"
@@ -373,8 +615,7 @@ function UserShop({ user, onLogout }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedProduct(null);
-                      setOpenDropdown(null);
+                      handleGoHome();
                       setTimeout(() => featuredRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
                     }}
                     style={{
@@ -632,7 +873,7 @@ function UserShop({ user, onLogout }) {
             }}
           >
             <span>←</span>
-            <span>Quay lại danh sách sản phẩm</span>
+            <span>{activeView === 'category' ? `Quay lại ${selectedCategory}` : 'Quay lại danh sách sản phẩm'}</span>
           </button>
 
           <div
@@ -996,6 +1237,163 @@ function UserShop({ user, onLogout }) {
             </div>
           </div>
         </main>
+      ) : activeView === 'category' ? (
+        /* TRANG SẢN PHẨM THEO DANH MỤC */
+        <main
+          style={{
+            width: '100%',
+            maxWidth: '1260px',
+            margin: '0 auto',
+            padding: '28px 28px 90px 28px',
+            flex: 1
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+            <button
+              type="button"
+              onClick={handleGoHome}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#5C4341',
+                fontSize: '14px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                padding: '6px 0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <span>←</span>
+              <span>Quay lại Trang chủ</span>
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '13px', fontWeight: '600', color: '#735754' }}>Sắp xếp:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '999px',
+                  border: '1px solid #DFC9C5',
+                  backgroundColor: '#FFFDFB',
+                  color: '#4B3635',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="default">Mặc định</option>
+                <option value="price-asc">Giá: Thấp đến Cao</option>
+                <option value="price-desc">Giá: Cao đến Thấp</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Banner danh mục */}
+          <section
+            style={{
+              backgroundColor: '#FFFDFB',
+              border: '1.5px solid #E5CECB',
+              borderRadius: '22px',
+              padding: '22px 28px',
+              marginBottom: '24px',
+              boxShadow: '0 6px 18px rgba(140, 95, 92, 0.08)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '24px',
+              flexWrap: 'wrap'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+              {activeCategoryMeta?.img && (
+                <div
+                  style={{
+                    width: '92px',
+                    height: '92px',
+                    borderRadius: '50%',
+                    backgroundColor: '#FFF2F2',
+                    border: '1.5px solid #E5CECB',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '10px',
+                    flexShrink: 0
+                  }}
+                >
+                  <img
+                    src={activeCategoryMeta.img}
+                    alt={activeCategoryMeta.title}
+                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                  />
+                </div>
+              )}
+              <div>
+                <h1
+                  style={{
+                    margin: '0 0 6px 0',
+                    fontFamily: "'Cormorant Garamond', Georgia, serif",
+                    fontSize: 'clamp(28px, 3.4vw, 38px)',
+                    fontWeight: '700',
+                    letterSpacing: '2px',
+                    color: '#6F3A3D',
+                    lineHeight: 1.1
+                  }}
+                >
+                  {activeCategoryMeta?.title || selectedCategory.toUpperCase()}
+                </h1>
+                <p style={{ margin: 0, fontSize: '14px', color: '#735754' }}>
+                  {activeCategoryMeta?.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div
+              style={{
+                backgroundColor: '#F6E8DA',
+                color: '#6F3A3D',
+                padding: '8px 18px',
+                borderRadius: '999px',
+                fontSize: '14px',
+                fontWeight: '700',
+                border: '1px solid #E5CECB'
+              }}
+            >
+              {displayedProducts.length} sản phẩm
+            </div>
+          </section>
+
+          {/* Thanh chuyển nhanh giữa các danh mục */}
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '32px' }}>
+            {CATEGORY_TABS.map((cat) => {
+              const isActive = selectedCategory.toLowerCase() === cat.toLowerCase();
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => handleSelectCategory(cat)}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: '999px',
+                    border: isActive ? '1px solid #AF8383' : '1px solid #E5CECB',
+                    backgroundColor: isActive ? '#AF8383' : '#FFFDFB',
+                    color: isActive ? '#FFFFFF' : '#5C4341',
+                    fontSize: '13px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+
+          {renderProductSection()}
+        </main>
       ) : (
         <>
           {/* HERO SECTION */}
@@ -1262,177 +1660,7 @@ function UserShop({ user, onLogout }) {
             </div>
 
             {/* DANH SÁCH SẢN PHẨM */}
-            {loading ? (
-              <p style={{ textAlign: 'center', color: '#735754', fontSize: '16px' }}>Đang tải bộ sưu tập...</p>
-            ) : loadError ? (
-              <div style={{ backgroundColor: '#FFFDFC', padding: '32px', border: '1px solid #DFC9C5', textAlign: 'center', color: '#A94442' }}>
-                <p style={{ margin: '0 0 12px 0' }}>{loadError}</p>
-                <button
-                  type="button"
-                  onClick={fetchProducts}
-                  style={{
-                    backgroundColor: '#AF8383',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '999px',
-                    padding: '8px 20px',
-                    cursor: 'pointer',
-                    fontWeight: '600'
-                  }}
-                >
-                  Thử lại
-                </button>
-              </div>
-            ) : filteredProducts.length === 0 ? (
-              <div style={{ backgroundColor: '#FFFDFC', padding: '44px 24px', border: '1px solid #DFC9C5', textAlign: 'center', color: '#735754' }}>
-                <p style={{ margin: '0 0 14px 0', fontSize: '16px' }}>
-                  Chưa có sản phẩm phù hợp với "{selectedCategory !== 'Tất cả' ? selectedCategory : searchTerm}".
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory('Tất cả');
-                    setSearchTerm('');
-                  }}
-                  style={{
-                    backgroundColor: '#AF8383',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '999px',
-                    padding: '9px 22px',
-                    cursor: 'pointer',
-                    fontWeight: '600'
-                  }}
-                >
-                  Xem tất cả mẫu
-                </button>
-              </div>
-            ) : (
-              <section className="arent-product-grid">
-                {filteredProducts.map((item) => {
-                  const isInactive = Number(item.trang_thai) === 0;
-
-                  return (
-                    <article
-                      key={item.ma_sp}
-                      className="arent-product-card"
-                      onClick={() => openProductDetail(item)}
-                    >
-                      <div>
-                        <div style={{ padding: '12px 12px 0 12px' }}>
-                          <div
-                            style={{
-                              width: '100%',
-                              aspectRatio: '3 / 4',
-                              overflow: 'hidden',
-                              borderRadius: '12px',
-                              backgroundColor: '#FAF5F0',
-                              position: 'relative'
-                            }}
-                          >
-                            <img
-                              className="arent-product-img"
-                              src={item.hinh_anh || sampleDressImg}
-                              alt={item.ten_sp}
-                              onError={(e) => {
-                                if (e.currentTarget.src !== sampleDressImg) {
-                                  e.currentTarget.src = sampleDressImg;
-                                }
-                              }}
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                display: 'block'
-                              }}
-                            />
-                            {item.ten_danh_muc && (
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  top: '10px',
-                                  left: '10px',
-                                  backgroundColor: 'rgba(255, 250, 246, 0.9)',
-                                  color: '#6F3A3D',
-                                  padding: '4px 10px',
-                                  borderRadius: '999px',
-                                  fontSize: '11px',
-                                  fontWeight: '700',
-                                  backdropFilter: 'blur(4px)',
-                                  boxShadow: '0 2px 6px rgba(75, 54, 53, 0.12)'
-                                }}
-                              >
-                                {item.ten_danh_muc}
-                              </span>
-                            )}
-                            {isInactive && (
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  top: '10px',
-                                  right: '10px',
-                                  backgroundColor: 'rgba(197, 48, 48, 0.92)',
-                                  color: '#FFFFFF',
-                                  padding: '4px 10px',
-                                  borderRadius: '999px',
-                                  fontSize: '11px',
-                                  fontWeight: '700'
-                                }}
-                              >
-                                Ngừng bán
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <h3
-                          style={{
-                            margin: '16px 18px 12px 18px',
-                            fontFamily: "'Playfair Display', Georgia, serif",
-                            fontSize: '17px',
-                            fontWeight: '600',
-                            textAlign: 'center',
-                            color: '#4B3635',
-                            lineHeight: 1.4,
-                            minHeight: '46px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
-                        >
-                          {item.ten_sp}
-                        </h3>
-                      </div>
-
-                      <div
-                        style={{
-                          margin: '0 16px 16px 16px',
-                          paddingTop: '12px',
-                          borderTop: '1px solid #F3E5E3',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '10px'
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: '17px',
-                            fontWeight: '800',
-                            color: '#C84B82'
-                          }}
-                        >
-                          {Number(item.gia_ban).toLocaleString('vi-VN')} VND
-                        </span>
-                        <span className="arent-product-cta">
-                          {isInactive ? 'Xem mẫu' : 'Mua ngay'}
-                        </span>
-                      </div>
-                    </article>
-                  );
-                })}
-              </section>
-            )}
+            {renderProductSection()}
           </main>
         </>
       )}
