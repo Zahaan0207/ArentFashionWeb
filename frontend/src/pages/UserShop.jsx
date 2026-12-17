@@ -23,6 +23,23 @@ const SIZE_OPTIONS = ['S', 'M', 'L'];
 const SHOE_SIZE_OPTIONS = ['35', '36', '37', '38', '39'];
 const PHONE_REGEX = /^0\d{9}$/;
 
+// Thông tin chuyển khoản VietQR Techcombank
+const BANK_INFO = {
+  bankCode: 'TCB',
+  bankName: 'Techcombank',
+  accountNo: '19075302706019',
+  accountNoDisplay: '1907 5302 7060 19',
+  accountName: 'ĐINH GIA HÂN',
+  accountNameUnsigned: 'DINH GIA HAN'
+};
+
+const buildVietQrUrl = (amount, addInfo) => {
+  const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const encodedInfo = encodeURIComponent(addInfo || 'Arent Fashion thanh toan');
+  const encodedName = encodeURIComponent(BANK_INFO.accountNameUnsigned);
+  return `https://img.vietqr.io/image/${BANK_INFO.bankCode}-${BANK_INFO.accountNo}-compact2.png?amount=${safeAmount}&addInfo=${encodedInfo}&accountName=${encodedName}`;
+};
+
 function UserShop({ user, onLogout }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -50,6 +67,7 @@ function UserShop({ user, onLogout }) {
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
   const [shippingAddress, setShippingAddress] = useState(user?.address || '');
   const [orderNote, setOrderNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('COD'); // 'COD' | 'Chuyển khoản'
 
   const featuredRef = useRef(null);
   const footerRef = useRef(null);
@@ -134,10 +152,10 @@ function UserShop({ user, onLogout }) {
     setQuantity(1);
     setShowSizeGuide(false);
     setShowBuyNowModal(false);
+    setPaymentMethod('COD');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Lấy đủ 3 ảnh của sản phẩm (nếu ảnh 2 hoặc 3 chưa có thì dùng ảnh 1 để luôn hiển thị đủ 3 khung)
   const getProductGallery = (item) => {
     if (!item) return [];
     const primary = item.hinh_anh || sampleDressImg;
@@ -209,7 +227,7 @@ function UserShop({ user, onLogout }) {
         nguoi_nhan: customerName.trim(),
         sdt_nhan: customerPhone.trim(),
         dia_chi_giao: shippingAddress.trim(),
-        phuong_thuc_tt: 'COD',
+        phuong_thuc_tt: paymentMethod,
         phi_van_chuyen: 0,
         ghi_chu: noteWithSize || null,
         items: [
@@ -223,12 +241,17 @@ function UserShop({ user, onLogout }) {
       if (res.data.success) {
         const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_ban) * quantity;
         const sizeLabel = selectedSize ? ` - Size ${selectedSize}` : '';
+        const pmNote =
+          paymentMethod === 'Chuyển khoản'
+            ? ' Cửa hàng sẽ xác nhận chuyển khoản và sớm giao hàng cho bạn!'
+            : ' Cửa hàng sẽ sớm giao hàng cho bạn!';
         alert(
-          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}, ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm giao hàng cho bạn!`
+          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}, ${Number(orderTotal).toLocaleString('vi-VN')}VND, ${paymentMethod}) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}".${pmNote}`
         );
         setShowBuyNowModal(false);
         setQuantity(1);
         setOrderNote('');
+        setPaymentMethod('COD');
         fetchProducts();
       }
     } catch (err) {
@@ -256,7 +279,7 @@ function UserShop({ user, onLogout }) {
         nguoi_nhan: customerName.trim(),
         sdt_nhan: customerPhone.trim(),
         dia_chi_giao: shippingAddress.trim(),
-        phuong_thuc_tt: 'COD',
+        phuong_thuc_tt: paymentMethod,
         phi_van_chuyen: 0,
         ghi_chu: fullNote,
         items: cartItems.map((item) => ({
@@ -267,12 +290,17 @@ function UserShop({ user, onLogout }) {
 
       if (res.data.success) {
         const orderTotal = res.data.data?.tong_thanh_toan ?? totalCartAmount;
+        const pmNote =
+          paymentMethod === 'Chuyển khoản'
+            ? ' Cửa hàng sẽ xác nhận chuyển khoản và sớm giao hàng cho bạn!'
+            : ' Cửa hàng sẽ sớm giao hàng cho bạn!';
         alert(
-          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${totalCartCount} sản phẩm, ${Number(orderTotal).toLocaleString('vi-VN')}VND) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}". Cửa hàng sẽ sớm giao hàng cho bạn!`
+          `Đặt mua thành công đơn #${res.data.data?.ma_dh} (${totalCartCount} sản phẩm, ${Number(orderTotal).toLocaleString('vi-VN')}VND, ${paymentMethod}) cho ${customerName.trim()} (${customerPhone.trim()}) tại "${shippingAddress.trim()}".${pmNote}`
         );
         setCartItems([]);
         setShowCartModal(false);
         setOrderNote('');
+        setPaymentMethod('COD');
         fetchProducts();
       }
     } catch (err) {
@@ -281,6 +309,104 @@ function UserShop({ user, onLogout }) {
       setSubmittingOrder(false);
     }
   };
+
+  // Khối chọn COD / Chuyển khoản + hiện mã VietQR dùng chung cho cả 2 modal
+  const renderPaymentSection = (amount, transferContent) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
+      <label style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>
+        Phương thức thanh toán *
+      </label>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+        <button
+          type="button"
+          onClick={() => setPaymentMethod('COD')}
+          style={{
+            padding: '10px 12px',
+            borderRadius: '10px',
+            border: paymentMethod === 'COD' ? '2px solid #AF8383' : '1px solid #DFC9C5',
+            backgroundColor: paymentMethod === 'COD' ? '#F6E8DA' : '#FFFFFF',
+            color: '#4B3635',
+            fontSize: '13px',
+            fontWeight: '700',
+            cursor: 'pointer'
+          }}
+        >
+          💵 Thanh toán COD
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPaymentMethod('Chuyển khoản')}
+          style={{
+            padding: '10px 12px',
+            borderRadius: '10px',
+            border: paymentMethod === 'Chuyển khoản' ? '2px solid #AF8383' : '1px solid #DFC9C5',
+            backgroundColor: paymentMethod === 'Chuyển khoản' ? '#F6E8DA' : '#FFFFFF',
+            color: '#4B3635',
+            fontSize: '13px',
+            fontWeight: '700',
+            cursor: 'pointer'
+          }}
+        >
+          🏦 Chuyển khoản QR
+        </button>
+      </div>
+
+      {paymentMethod === 'Chuyển khoản' && (
+        <div
+          style={{
+            backgroundColor: '#FFF8F6',
+            border: '1.5px dashed #AF8383',
+            borderRadius: '12px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '8px',
+            textAlign: 'center'
+          }}
+        >
+          <div style={{ fontSize: '13px', fontWeight: '700', color: '#733A3E' }}>
+            Quét mã VietQR để chuyển khoản đúng số tiền
+          </div>
+
+          <img
+            src={buildVietQrUrl(amount, transferContent)}
+            alt="Mã QR chuyển khoản Techcombank"
+            style={{
+              width: '210px',
+              maxWidth: '100%',
+              height: 'auto',
+              borderRadius: '10px',
+              border: '1px solid #E6D5D2',
+              backgroundColor: '#FFFFFF'
+            }}
+          />
+
+          <div style={{ fontSize: '12.5px', color: '#4B3635', lineHeight: 1.55 }}>
+            <div>
+              Ngân hàng: <strong>{BANK_INFO.bankName}</strong>
+            </div>
+            <div>
+              Chủ TK: <strong>{BANK_INFO.accountName}</strong>
+            </div>
+            <div>
+              Số TK: <strong>{BANK_INFO.accountNoDisplay}</strong>
+            </div>
+            <div>
+              Số tiền:{' '}
+              <strong style={{ color: '#DB5898' }}>
+                {Number(amount).toLocaleString('vi-VN')} VND
+              </strong>
+            </div>
+            <div>
+              Nội dung: <strong>{transferContent}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   const navLinkStyle = {
     background: 'none',
@@ -315,6 +441,10 @@ function UserShop({ user, onLogout }) {
   const gallery = getProductGallery(selectedProduct);
   const mainImageSrc = gallery[activeImageIndex] || gallery[0];
   const thumbnailIndices = [0, 1, 2].filter((idx) => idx !== activeImageIndex);
+
+  const buyNowTotal = selectedProduct ? Number(selectedProduct.gia_ban) * quantity : 0;
+  const buyNowTransferContent = `Arent ${selectedProduct?.ma_sku || ''} ${customerPhone || customerName || ''}`.trim();
+  const cartTransferContent = `Arent GioHang ${customerPhone || customerName || ''}`.trim();
 
   const renderProductSection = () => {
     if (loading) {
@@ -728,7 +858,10 @@ function UserShop({ user, onLogout }) {
 
             <button
               type="button"
-              onClick={() => setShowCartModal(true)}
+              onClick={() => {
+                setPaymentMethod('COD');
+                setShowCartModal(true);
+              }}
               style={{
                 background: 'none',
                 border: 'none',
@@ -1201,7 +1334,10 @@ function UserShop({ user, onLogout }) {
                 <button
                   type="button"
                   disabled={Number(selectedProduct.trang_thai) === 0}
-                  onClick={() => setShowBuyNowModal(true)}
+                  onClick={() => {
+                    setPaymentMethod('COD');
+                    setShowBuyNowModal(true);
+                  }}
                   style={{
                     width: '100%',
                     padding: '13px 20px',
@@ -1501,8 +1637,10 @@ function UserShop({ user, onLogout }) {
               backgroundColor: '#FFFDFC',
               borderRadius: '18px',
               border: '2px solid #AF8383',
-              maxWidth: '460px',
+              maxWidth: '480px',
               width: '100%',
+              maxHeight: '92vh',
+              overflowY: 'auto',
               padding: '24px 28px',
               boxShadow: '0 12px 32px rgba(0,0,0,0.2)'
             }}
@@ -1571,10 +1709,13 @@ function UserShop({ user, onLogout }) {
                 />
               </div>
 
+              {/* CHỌN PHƯƠNG THỨC THANH TOÁN COD / CHUYỂN KHOẢN + MÃ VIETQR */}
+              {renderPaymentSection(buyNowTotal, buyNowTransferContent)}
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                 <span style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
                 <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>
-                  {(Number(selectedProduct.gia_ban) * quantity).toLocaleString('vi-VN')}VND
+                  {buyNowTotal.toLocaleString('vi-VN')}VND
                 </span>
               </div>
 
@@ -1599,7 +1740,11 @@ function UserShop({ user, onLogout }) {
                     fontWeight: '700'
                   }}
                 >
-                  {submittingOrder ? 'Đang đặt...' : 'Xác nhận đặt mua'}
+                  {submittingOrder
+                    ? 'Đang đặt...'
+                    : paymentMethod === 'Chuyển khoản'
+                      ? 'Tôi đã chuyển khoản'
+                      : 'Xác nhận đặt mua'}
                 </button>
               </div>
             </form>
@@ -1627,8 +1772,10 @@ function UserShop({ user, onLogout }) {
               backgroundColor: '#FFFDFC',
               borderRadius: '18px',
               border: '2px solid #AF8383',
-              maxWidth: '470px',
+              maxWidth: '480px',
               width: '100%',
+              maxHeight: '92vh',
+              overflowY: 'auto',
               padding: '24px 28px',
               boxShadow: '0 12px 32px rgba(0,0,0,0.2)'
             }}
@@ -1733,6 +1880,9 @@ function UserShop({ user, onLogout }) {
                   style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
 
+                {/* CHỌN PHƯƠNG THỨC THANH TOÁN COD / CHUYỂN KHOẢN + MÃ VIETQR */}
+                {renderPaymentSection(totalCartAmount, cartTransferContent)}
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                   <span style={{ fontSize: '14px', fontWeight: '700', color: '#634846' }}>Tổng cộng:</span>
                   <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>
@@ -1761,7 +1911,11 @@ function UserShop({ user, onLogout }) {
                       fontWeight: '700'
                     }}
                   >
-                    {submittingOrder ? 'Đang đặt...' : 'Đặt mua tất cả'}
+                    {submittingOrder
+                      ? 'Đang đặt...'
+                      : paymentMethod === 'Chuyển khoản'
+                        ? 'Tôi đã chuyển khoản'
+                        : 'Đặt mua tất cả'}
                   </button>
                 </div>
               </form>
