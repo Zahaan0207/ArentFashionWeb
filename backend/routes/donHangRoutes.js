@@ -10,6 +10,14 @@ const VALID_ORDER_STATUSES = [
   'DaHuy'
 ];
 
+const MIN_REDEEM_POINTS = 1000;
+const LOYALTY_NOTE_REGEX = /\[Dùng\s+(\d+)\s+điểm tín nhiệm:/i;
+
+const parseSpentPointsFromNote = (note) => {
+  const match = String(note || '').match(LOYALTY_NOTE_REGEX);
+  return match ? Number(match[1]) || 0 : 0;
+};
+
 // Lấy danh sách đơn hàng kèm thông tin khách, nhân viên duyệt và chi tiết sản phẩm
 router.get('/', async (req, res) => {
   try {
@@ -60,6 +68,7 @@ router.post('/', async (req, res) => {
     phuong_thuc_tt,
     phi_van_chuyen,
     ghi_chu,
+    useLoyaltyPoints,
     items
   } = req.body;
 
@@ -194,13 +203,54 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const tongThanhToan = tongTienHang + phiShip;
+    const tongTruocGiam = tongTienHang + phiShip;
+    let diemSuDung = 0;
+
+    if (useLoyaltyPoints) {
+      const [completedRows] = await connection.query(
+        `SELECT COALESCE(SUM(tong_thanh_toan), 0) AS completedTotal
+         FROM DONHANG
+         WHERE ma_kh = ? AND trang_thai_dh = 'HoanThanh'`,
+        [maKh]
+      );
+      const completedTotal = Number(completedRows[0]?.completedTotal || 0);
+      const earnedPoints = Math.floor(completedTotal / 1000);
+
+      const [spentRows] = await connection.query(
+        `SELECT ghi_chu
+         FROM DONHANG
+         WHERE ma_kh = ? AND trang_thai_dh != 'DaHuy' AND ghi_chu LIKE '%điểm tín nhiệm:%'`,
+        [maKh]
+      );
+      const spentPoints = spentRows.reduce(
+        (sum, row) => sum + parseSpentPointsFromNote(row.ghi_chu),
+        0
+      );
+      const availablePoints = Math.max(0, earnedPoints - spentPoints);
+
+      if (availablePoints < MIN_REDEEM_POINTS) {
+        await connection.rollback();
+        return res.status(400).json({
+          success: false,
+          message: `Cần tối thiểu ${MIN_REDEEM_POINTS.toLocaleString('vi-VN')} điểm tín nhiệm (1.000đ) để áp dụng giảm giá!`
+        });
+      }
+
+      diemSuDung = Math.min(availablePoints, tongTruocGiam);
+    }
+
+    const tongThanhToan = Math.max(0, tongTruocGiam - diemSuDung);
+    const loyaltyTag =
+      diemSuDung > 0
+        ? `[Dùng ${diemSuDung} điểm tín nhiệm: -${diemSuDung.toLocaleString('vi-VN')}đ]`
+        : '';
+    const finalGhiChu = [ghiChu, loyaltyTag].filter(Boolean).join(' | ') || null;
 
     const [orderResult] = await connection.query(
       `INSERT INTO DONHANG
         (ma_kh, ma_nv_duyet, nguoi_nhan, sdt_nhan, dia_chi_giao, phuong_thuc_tt, phi_van_chuyen, tong_thanh_toan, trang_thai_dh, ghi_chu)
        VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'ChoXacNhan', ?)`,
-      [maKh, tenNguoiNhan, sdtNhan, diaChiGiao, phuongThucTt, phiShip, tongThanhToan, ghiChu]
+      [maKh, tenNguoiNhan, sdtNhan, diaChiGiao, phuongThucTt, phiShip, tongThanhToan, finalGhiChu]
     );
 
     const maDh = orderResult.insertId;
@@ -227,6 +277,7 @@ router.post('/', async (req, res) => {
       data: {
         ma_dh: maDh,
         tong_thanh_toan: tongThanhToan,
+        giam_gia_diem: diemSuDung,
         trang_thai_dh: 'ChoXacNhan'
       }
     });

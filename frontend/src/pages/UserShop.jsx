@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import API from '../api/axios';
 import BackButton from '../components/BackButton';
 import logoImg from '../../Pictures/logo.png';
@@ -23,6 +23,21 @@ const CATEGORY_TABS = ['Tất cả', 'Vương miện', 'Trang phục', 'Trang s�
 const SIZE_OPTIONS = ['S', 'M', 'L'];
 const SHOE_SIZE_OPTIONS = ['35', '36', '37', '38', '39'];
 const PHONE_REGEX = /^0\d{9}$/;
+const MIN_REDEEM_POINTS = 1000;
+const LOYALTY_NOTE_REGEX = /\[Dùng\s+(\d+)\s+điểm tín nhiệm:/i;
+
+const parseSpentPointsFromNote = (note) => {
+  const match = String(note || '').match(LOYALTY_NOTE_REGEX);
+  return match ? Number(match[1]) || 0 : 0;
+};
+
+const formatPointsAsDiscountLabel = (points) => {
+  const safe = Math.max(0, Math.floor(Number(points) || 0));
+  if (safe < 1000) {
+    return `0.${String(safe).padStart(3, '0')}đ`;
+  }
+  return `${safe.toLocaleString('vi-VN')}đ`;
+};
 
 // Thông tin chuyển khoản VietQR Techcombank
 const BANK_INFO = {
@@ -104,6 +119,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const [shippingAddress, setShippingAddress] = useState(user?.address || '');
   const [orderNote, setOrderNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [useLoyaltyDiscount, setUseLoyaltyDiscount] = useState(false);
 
   // Modal thông báo Chờ xác nhận đơn
   const [orderNotice, setOrderNotice] = useState(null);
@@ -163,7 +179,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
     }
   };
 
-  const fetchMyOrders = async () => {
+  const fetchMyOrders = useCallback(async () => {
     setLoadingOrders(true);
     try {
       const res = await API.get('/api/donhang');
@@ -185,11 +201,27 @@ function UserShop({ user, onLogout, onUserUpdate }) {
     } finally {
       setLoadingOrders(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  useEffect(() => {
+    fetchMyOrders();
+  }, [fetchMyOrders]);
+
+  const completedOrders = myOrders.filter((o) => o.trang_thai_dh === 'HoanThanh');
+  const completedTotalAmount = completedOrders.reduce(
+    (sum, o) => sum + Number(o.tong_thanh_toan || 0),
+    0
+  );
+  const totalEarnedPoints = Math.floor(completedTotalAmount / 1000);
+  const totalSpentPoints = myOrders
+    .filter((o) => o.trang_thai_dh !== 'DaHuy')
+    .reduce((sum, o) => sum + parseSpentPointsFromNote(o.ghi_chu), 0);
+  const availableLoyaltyPoints = Math.max(0, totalEarnedPoints - totalSpentPoints);
+  const canRedeemLoyalty = availableLoyaltyPoints >= MIN_REDEEM_POINTS;
 
   const filteredProducts = products.filter((item) => {
     const keyword = searchTerm.trim().toLowerCase();
@@ -455,6 +487,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
     setShowSizeGuide(false);
     setShowBuyNowModal(false);
     setPaymentMethod('COD');
+    setUseLoyaltyDiscount(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -543,6 +576,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         phuong_thuc_tt: paymentMethod,
         phi_van_chuyen: 0,
         ghi_chu: noteWithSize || null,
+        useLoyaltyPoints: useLoyaltyDiscount && canRedeemLoyalty,
         items: [
           {
             ma_sp: selectedProduct.ma_sp,
@@ -552,12 +586,14 @@ function UserShop({ user, onLogout, onUserUpdate }) {
       });
 
       if (res.data.success) {
-        const orderTotal = res.data.data?.tong_thanh_toan ?? Number(selectedProduct.gia_ban) * quantity;
+        const orderTotal = res.data.data?.tong_thanh_toan ?? buyNowFinalTotal;
+        const usedDiscount = Number(res.data.data?.giam_gia_diem || 0);
         const sizeLabel = selectedSize ? ` (Size ${selectedSize})` : '';
         setOrderNotice({
           maDh: res.data.data?.ma_dh,
           summary: `${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}`,
           total: orderTotal,
+          discount: usedDiscount,
           paymentMethod,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
@@ -567,7 +603,9 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         setQuantity(1);
         setOrderNote('');
         setPaymentMethod('COD');
+        setUseLoyaltyDiscount(false);
         fetchProducts();
+        fetchMyOrders();
       }
     } catch (err) {
       alert('Đặt hàng thất bại: ' + (err.response?.data?.message || err.message));
@@ -597,6 +635,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         phuong_thuc_tt: paymentMethod,
         phi_van_chuyen: 0,
         ghi_chu: fullNote,
+        useLoyaltyPoints: useLoyaltyDiscount && canRedeemLoyalty,
         items: cartItems.map((item) => ({
           ma_sp: item.ma_sp,
           so_luong: item.quantity
@@ -604,11 +643,13 @@ function UserShop({ user, onLogout, onUserUpdate }) {
       });
 
       if (res.data.success) {
-        const orderTotal = res.data.data?.tong_thanh_toan ?? totalCartAmount;
+        const orderTotal = res.data.data?.tong_thanh_toan ?? cartFinalTotal;
+        const usedDiscount = Number(res.data.data?.giam_gia_diem || 0);
         setOrderNotice({
           maDh: res.data.data?.ma_dh,
           summary: `${totalCartCount} sản phẩm (${sizeSummary})`,
           total: orderTotal,
+          discount: usedDiscount,
           paymentMethod,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
@@ -618,7 +659,9 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         setShowCartModal(false);
         setOrderNote('');
         setPaymentMethod('COD');
+        setUseLoyaltyDiscount(false);
         fetchProducts();
+        fetchMyOrders();
       }
     } catch (err) {
       alert('Đặt hàng thất bại: ' + (err.response?.data?.message || err.message));
@@ -751,8 +794,72 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const thumbnailIndices = [0, 1, 2].filter((idx) => idx !== activeImageIndex);
 
   const buyNowTotal = selectedProduct ? Number(selectedProduct.gia_ban) * quantity : 0;
+  const buyNowDiscount =
+    useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, buyNowTotal) : 0;
+  const buyNowFinalTotal = Math.max(0, buyNowTotal - buyNowDiscount);
+  const cartDiscount =
+    useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, totalCartAmount) : 0;
+  const cartFinalTotal = Math.max(0, totalCartAmount - cartDiscount);
+
   const buyNowTransferContent = `Arent ${selectedProduct?.ma_sku || ''} ${customerPhone || customerName || ''}`.trim();
   const cartTransferContent = `Arent GioHang ${customerPhone || customerName || ''}`.trim();
+
+  const renderLoyaltyDiscountBox = (subtotalAmount) => {
+    const potentialDiscount = Math.min(availableLoyaltyPoints, subtotalAmount);
+    return (
+      <div
+        style={{
+          backgroundColor: '#FFF7F6',
+          border: '1.5px solid #E5CECB',
+          borderRadius: '12px',
+          padding: '10px 12px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px'
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#733A3E' }}>
+            ✨ Mã giảm giá Điểm tín nhiệm
+          </span>
+          <span style={{ fontSize: '12px', fontWeight: '700', color: '#9E5860' }}>
+            Hiện có: {availableLoyaltyPoints.toLocaleString('vi-VN')} điểm ({formatPointsAsDiscountLabel(availableLoyaltyPoints)})
+          </span>
+        </div>
+
+        {canRedeemLoyalty ? (
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              cursor: 'pointer',
+              fontSize: '13px',
+              color: '#4B3635',
+              fontWeight: '600'
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                type="checkbox"
+                checked={useLoyaltyDiscount}
+                onChange={(e) => setUseLoyaltyDiscount(e.target.checked)}
+                style={{ width: '16px', height: '16px', accentColor: '#AF8383', cursor: 'pointer' }}
+              />
+              <span>Áp dụng điểm tín nhiệm cho đơn này</span>
+            </span>
+            <strong style={{ color: '#2F855A' }}>-{potentialDiscount.toLocaleString('vi-VN')} đ</strong>
+          </label>
+        ) : (
+          <div style={{ fontSize: '12px', color: '#735754' }}>
+            Cần tối thiểu <strong>1.000 điểm (1.000đ)</strong> mới áp dụng được giảm giá (còn thiếu{' '}
+            <strong>{(MIN_REDEEM_POINTS - availableLoyaltyPoints).toLocaleString('vi-VN')} điểm</strong>).
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const renderProductSection = () => {
     if (loading) {
@@ -999,6 +1106,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
               type="button"
               onClick={() => {
                 setPaymentMethod('COD');
+                setUseLoyaltyDiscount(false);
                 setShowCartModal(true);
               }}
               style={{ background: 'none', border: 'none', padding: '6px', cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -1367,7 +1475,23 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                   <span>{user?.fullName || user?.username || 'Người dùng'}</span>
                 </div>
                 <div style={{ fontSize: '14px', fontWeight: '600', marginTop: '12px' }}>Điểm tín nhiệm:</div>
-                <div style={{ fontSize: '30px', fontWeight: '800', marginTop: '4px', letterSpacing: '0.5px' }}>100 ĐIỂM</div>
+                <div style={{ fontSize: '30px', fontWeight: '800', marginTop: '4px', letterSpacing: '0.5px' }}>
+                  {availableLoyaltyPoints.toLocaleString('vi-VN')} ĐIỂM
+                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: '600', marginTop: '8px', color: '#3B2325', lineHeight: 1.5 }}>
+                  <div>
+                    Từ <strong>{completedOrders.length}</strong> đơn đã hoàn tất (tổng{' '}
+                    <strong>{completedTotalAmount.toLocaleString('vi-VN')}đ</strong> ÷ 1.000)
+                    {totalSpentPoints > 0 ? ` • Đã dùng ${totalSpentPoints.toLocaleString('vi-VN')} điểm` : ''}
+                  </div>
+                  <div style={{ marginTop: '2px' }}>
+                    Quy đổi mã giảm giá:{' '}
+                    <strong>{formatPointsAsDiscountLabel(availableLoyaltyPoints)}</strong>
+                    {canRedeemLoyalty
+                      ? ' — Đủ điều kiện giảm cho đơn tiếp theo!'
+                      : ' — Tối thiểu 1.000đ (1.000 điểm) mới áp dụng được'}
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -1809,11 +1933,21 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="VD: Giao giờ hành chính, gọi trước khi giao..." style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
-              {renderPaymentSection(buyNowTotal, buyNowTransferContent)}
+              {renderLoyaltyDiscountBox(buyNowTotal)}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
-                <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{buyNowTotal.toLocaleString('vi-VN')}VND</span>
+              {renderPaymentSection(buyNowFinalTotal, buyNowTransferContent)}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
+                {buyNowDiscount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
+                    <span>Giảm giá điểm tín nhiệm:</span>
+                    <span>-{buyNowDiscount.toLocaleString('vi-VN')} VND</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
+                  <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{buyNowFinalTotal.toLocaleString('vi-VN')}VND</span>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
@@ -1868,11 +2002,21 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <input type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} placeholder="Địa chỉ giao hàng *" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
                 <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Ghi chú đơn hàng (tùy chọn)" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
 
-                {renderPaymentSection(totalCartAmount, cartTransferContent)}
+                {renderLoyaltyDiscountBox(totalCartAmount)}
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
-                  <span style={{ fontSize: '14px', fontWeight: '700', color: '#634846' }}>Tổng cộng:</span>
-                  <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{totalCartAmount.toLocaleString('vi-VN')}VND</span>
+                {renderPaymentSection(cartFinalTotal, cartTransferContent)}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
+                  {cartDiscount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
+                      <span>Giảm giá điểm tín nhiệm:</span>
+                      <span>-{cartDiscount.toLocaleString('vi-VN')} VND</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '700', color: '#634846' }}>Tổng cộng:</span>
+                    <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{cartFinalTotal.toLocaleString('vi-VN')}VND</span>
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
@@ -1913,6 +2057,9 @@ function UserShop({ user, onLogout, onUserUpdate }) {
 
             <div style={{ backgroundColor: '#FFF6F4', border: '1px solid #E6D5D2', borderRadius: '12px', padding: '14px 16px', textAlign: 'left', fontSize: '13.5px', color: '#4B3635', lineHeight: 1.65, marginBottom: '20px' }}>
               <div><strong>Sản phẩm:</strong> {orderNotice.summary}</div>
+              {Number(orderNotice.discount) > 0 && (
+                <div><strong>Giảm điểm tín nhiệm:</strong> <strong style={{ color: '#2F855A' }}>-{Number(orderNotice.discount).toLocaleString('vi-VN')} VND</strong></div>
+              )}
               <div><strong>Tổng tiền:</strong> <strong style={{ color: '#DB5898' }}>{Number(orderNotice.total).toLocaleString('vi-VN')} VND</strong></div>
               <div><strong>Thanh toán:</strong> {orderNotice.paymentMethod}</div>
               <div><strong>Người nhận:</strong> {orderNotice.customerName} ({orderNotice.customerPhone})</div>
