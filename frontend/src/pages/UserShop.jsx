@@ -40,14 +40,48 @@ const buildVietQrUrl = (amount, addInfo) => {
   return `https://img.vietqr.io/image/${BANK_INFO.bankCode}-${BANK_INFO.accountNo}-compact2.png?amount=${safeAmount}&addInfo=${encodedInfo}&accountName=${encodedName}`;
 };
 
+const formatDateShort = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+};
+
+const ORDER_TAB_LIST = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'ChoXacNhan', label: 'Chờ xác nhận' },
+  { key: 'DangGiao', label: 'Đang giao' },
+  { key: 'HoanThanh', label: 'Đã hoàn tất' }
+];
+
+const getOrderStatusMeta = (status) => {
+  switch (status) {
+    case 'ChoXacNhan':
+      return { label: 'Chờ xác nhận', color: '#B7791F' };
+    case 'DaXacNhan':
+      return { label: 'Chờ lấy hàng', color: '#2B6CB0' };
+    case 'DangGiao':
+      return { label: 'Đang giao', color: '#6B46C1' };
+    case 'HoanThanh':
+      return { label: 'Đã hoàn tất', color: '#48A868' };
+    case 'DaHuy':
+      return { label: 'Đã hủy', color: '#E05252' };
+    default:
+      return { label: status || 'Đang xử lý', color: '#5C4341' };
+  }
+};
+
 function UserShop({ user, onLogout }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
-  const [activeView, setActiveView] = useState('home'); // 'home' | 'category' | 'profile'
-  const [sortBy, setSortBy] = useState('default'); // 'default' | 'price-asc' | 'price-desc'
+  const [activeView, setActiveView] = useState('home'); // 'home' | 'category' | 'profile' | 'orders'
+  const [sortBy, setSortBy] = useState('default');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tất cả');
 
@@ -67,17 +101,29 @@ function UserShop({ user, onLogout }) {
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
   const [shippingAddress, setShippingAddress] = useState(user?.address || '');
   const [orderNote, setOrderNote] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('COD'); // 'COD' | 'Chuyển khoản'
+  const [paymentMethod, setPaymentMethod] = useState('COD');
 
   // Modal thông báo Chờ xác nhận đơn
   const [orderNotice, setOrderNotice] = useState(null);
 
-  // State Đổi mật khẩu trong trang Thông tin tài khoản
+  // State Profile (Thông tin tài khoản)
+  const [profileName, setProfileName] = useState(user?.fullName || '');
+  const [profilePhone, setProfilePhone] = useState(user?.phone || '');
+  const [profileAddress, setProfileAddress] = useState(user?.address || '');
+  const [profileMsg, setProfileMsg] = useState('');
+
+  // State Đổi mật khẩu
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState({ type: '', text: '' });
+
+  // State Đơn đã đặt
+  const [myOrders, setMyOrders] = useState([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [activeOrderTab, setActiveOrderTab] = useState('all'); // 'all' | 'ChoXacNhan' | 'DangGiao' | 'HoanThanh'
+  const [selectedCancelOrder, setSelectedCancelOrder] = useState(null);
 
   const featuredRef = useRef(null);
   const footerRef = useRef(null);
@@ -95,6 +141,30 @@ function UserShop({ user, onLogout }) {
       setLoadError('Lỗi tải danh sách sản phẩm: ' + (err.response?.data?.message || err.message));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchMyOrders = async () => {
+    setLoadingOrders(true);
+    try {
+      const res = await API.get('/api/donhang');
+      if (res.data.success) {
+        const all = Array.isArray(res.data.data) ? res.data.data : [];
+        const mine = user?.id
+          ? all.filter(
+              (o) =>
+                Number(o.ma_kh) === Number(user.id) ||
+                (user.username &&
+                  String(o.user_khach_hang || '').toLowerCase() === String(user.username).toLowerCase())
+            )
+          : all;
+        mine.sort((a, b) => Number(b.ma_dh) - Number(a.ma_dh));
+        setMyOrders(mine);
+      }
+    } catch (err) {
+      console.error('Lỗi tải đơn đã đặt:', err);
+    } finally {
+      setLoadingOrders(false);
     }
   };
 
@@ -129,6 +199,14 @@ function UserShop({ user, onLogout }) {
     return Number(a.ma_sp) - Number(b.ma_sp);
   });
 
+  const filteredOrders = myOrders.filter((o) => {
+    if (activeOrderTab === 'all') return true;
+    if (activeOrderTab === 'ChoXacNhan') return o.trang_thai_dh === 'ChoXacNhan' || o.trang_thai_dh === 'DaXacNhan';
+    if (activeOrderTab === 'DangGiao') return o.trang_thai_dh === 'DangGiao';
+    if (activeOrderTab === 'HoanThanh') return o.trang_thai_dh === 'HoanThanh';
+    return true;
+  });
+
   const handleGoHome = () => {
     setSelectedProduct(null);
     setActiveView('home');
@@ -151,11 +229,36 @@ function UserShop({ user, onLogout }) {
     setSelectedProduct(null);
     setActiveView('profile');
     setOpenDropdown(null);
+    setProfileMsg('');
     setOldPassword('');
     setNewPassword('');
     setConfirmNewPassword('');
     setPasswordMsg({ type: '', text: '' });
+    fetchMyOrders();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenOrders = (tabKey = 'all') => {
+    setSelectedProduct(null);
+    setActiveOrderTab(tabKey);
+    setActiveView('orders');
+    setOpenDropdown(null);
+    fetchMyOrders();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveProfileInfo = (e) => {
+    e.preventDefault();
+    if (!profileName.trim()) {
+      return setProfileMsg('Họ và tên không được để trống!');
+    }
+    if (profilePhone.trim() && !PHONE_REGEX.test(profilePhone.trim())) {
+      return setProfileMsg('Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!');
+    }
+    setCustomerName(profileName.trim());
+    setCustomerPhone(profilePhone.trim());
+    setShippingAddress(profileAddress.trim());
+    setProfileMsg('Đã lưu thông tin tài khoản!');
   };
 
   const handleChangePassword = async (e) => {
@@ -209,6 +312,17 @@ function UserShop({ user, onLogout }) {
     setShowBuyNowModal(false);
     setPaymentMethod('COD');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBuyAgainFromOrder = (order) => {
+    const firstItem = (order.chi_tiet || [])[0];
+    if (!firstItem) return;
+    const foundProduct = products.find((p) => Number(p.ma_sp) === Number(firstItem.ma_sp));
+    if (foundProduct) {
+      openProductDetail(foundProduct);
+    } else {
+      handleGoHome();
+    }
   };
 
   const getProductGallery = (item) => {
@@ -1004,6 +1118,24 @@ function UserShop({ user, onLogout }) {
                     Thông tin tài khoản
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOrders('all')}
+                    style={{
+                      background: activeView === 'orders' ? '#F6EAE8' : 'none',
+                      border: 'none',
+                      textAlign: 'left',
+                      padding: '9px 12px',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: '#4B3635'
+                    }}
+                  >
+                    Đơn đã đặt
+                  </button>
+
                   {onLogout && (
                     <button
                       type="button"
@@ -1031,7 +1163,7 @@ function UserShop({ user, onLogout }) {
         </div>
       </header>
 
-      {/* TRANG CHI TIẾT SẢN PHẨM (3 ẢNH BÊN TRÁI: 2 ẢNH NHỎ DỌC + 1 ẢNH PHÓNG TO CHÍNH) */}
+      {/* TRANG CHI TIẾT SẢN PHẨM (3 ẢNH BÊN TRÁI) */}
       {selectedProduct ? (
         <main
           style={{
@@ -1064,33 +1196,9 @@ function UserShop({ user, onLogout }) {
             <span>{activeView === 'category' ? `Quay lại ${selectedCategory}` : 'Quay lại danh sách sản phẩm'}</span>
           </button>
 
-          <div
-            style={{
-              display: 'flex',
-              gap: '48px',
-              alignItems: 'flex-start',
-              flexWrap: 'wrap'
-            }}
-          >
-            {/* BÊN TRÁI: 3 HÌNH */}
-            <div
-              style={{
-                display: 'flex',
-                gap: '16px',
-                alignItems: 'flex-start',
-                flex: '1 1 520px',
-                maxWidth: '580px'
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '16px',
-                  width: '115px',
-                  flexShrink: 0
-                }}
-              >
+          <div style={{ display: 'flex', gap: '48px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flex: '1 1 520px', maxWidth: '580px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '115px', flexShrink: 0 }}>
                 {thumbnailIndices.map((imgIdx) => (
                   <button
                     key={imgIdx}
@@ -1122,16 +1230,9 @@ function UserShop({ user, onLogout }) {
                       src={gallery[imgIdx]}
                       alt={`${selectedProduct.ten_sp} - Ảnh ${imgIdx + 1}`}
                       onError={(e) => {
-                        if (e.currentTarget.src !== sampleDressImg) {
-                          e.currentTarget.src = sampleDressImg;
-                        }
+                        if (e.currentTarget.src !== sampleDressImg) e.currentTarget.src = sampleDressImg;
                       }}
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        display: 'block'
-                      }}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                     />
                   </button>
                 ))}
@@ -1152,28 +1253,14 @@ function UserShop({ user, onLogout }) {
                   src={mainImageSrc}
                   alt={`${selectedProduct.ten_sp} - Ảnh ${activeImageIndex + 1}`}
                   onError={(e) => {
-                    if (e.currentTarget.src !== sampleDressImg) {
-                      e.currentTarget.src = sampleDressImg;
-                    }
+                    if (e.currentTarget.src !== sampleDressImg) e.currentTarget.src = sampleDressImg;
                   }}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    display: 'block'
-                  }}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               </div>
             </div>
 
-            {/* BÊN PHẢI: THÔNG TIN SẢN PHẨM */}
-            <div
-              style={{
-                flex: '1 1 360px',
-                maxWidth: '460px',
-                paddingTop: '6px'
-              }}
-            >
+            <div style={{ flex: '1 1 360px', maxWidth: '460px', paddingTop: '6px' }}>
               <h1
                 style={{
                   margin: '0 0 12px 0',
@@ -1189,14 +1276,7 @@ function UserShop({ user, onLogout }) {
                 {selectedProduct.ten_sp}
               </h1>
 
-              <p
-                style={{
-                  margin: '0 0 22px 0',
-                  fontSize: '14.5px',
-                  color: '#5C4341',
-                  lineHeight: 1.55
-                }}
-              >
+              <p style={{ margin: '0 0 22px 0', fontSize: '14.5px', color: '#5C4341', lineHeight: 1.55 }}>
                 {selectedProduct.mo_ta_chi_tiet || 'Thiết kế ôm sát tôn dáng, đính kết thủ công sang trọng.'}
               </p>
 
@@ -1245,15 +1325,7 @@ function UserShop({ user, onLogout }) {
                                 strokeWidth="1.6"
                               />
                             </svg>
-                            <span
-                              style={{
-                                position: 'absolute',
-                                fontSize: sz.length > 1 ? '10px' : '11px',
-                                fontWeight: '700',
-                                color: '#2B1E1D',
-                                marginTop: '-2px'
-                              }}
-                            >
+                            <span style={{ position: 'absolute', fontSize: sz.length > 1 ? '10px' : '11px', fontWeight: '700', color: '#2B1E1D', marginTop: '-2px' }}>
                               {sz}
                             </span>
                           </button>
@@ -1279,15 +1351,7 @@ function UserShop({ user, onLogout }) {
                         fontWeight: '600'
                       }}
                     >
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '1px 6px',
-                          border: '1px solid #5C4341',
-                          borderRadius: '3px',
-                          fontSize: '11px'
-                        }}
-                      >
+                      <span style={{ display: 'inline-block', padding: '1px 6px', border: '1px solid #5C4341', borderRadius: '3px', fontSize: '11px' }}>
                         📏
                       </span>
                       <span>Hướng dẫn chọn size</span>
@@ -1329,48 +1393,12 @@ function UserShop({ user, onLogout }) {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '18px', marginBottom: '32px' }}>
                 <span style={{ fontSize: '15px', fontWeight: '600', color: '#2B1E1D' }}>Số lượng:</span>
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #DFC9C5',
-                    borderRadius: '999px',
-                    padding: '4px 14px',
-                    gap: '18px'
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '16px',
-                      fontWeight: '700',
-                      color: '#4B3635',
-                      cursor: 'pointer',
-                      padding: '2px 4px'
-                    }}
-                  >
+                <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: '#FFFFFF', border: '1px solid #DFC9C5', borderRadius: '999px', padding: '4px 14px', gap: '18px' }}>
+                  <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} style={{ background: 'none', border: 'none', fontSize: '16px', fontWeight: '700', color: '#4B3635', cursor: 'pointer', padding: '2px 4px' }}>
                     -
                   </button>
-                  <span style={{ fontSize: '14px', fontWeight: '700', minWidth: '16px', textAlign: 'center' }}>
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '16px',
-                      fontWeight: '700',
-                      color: '#4B3635',
-                      cursor: 'pointer',
-                      padding: '2px 4px'
-                    }}
-                  >
+                  <span style={{ fontSize: '14px', fontWeight: '700', minWidth: '16px', textAlign: 'center' }}>{quantity}</span>
+                  <button type="button" onClick={() => setQuantity((q) => q + 1)} style={{ background: 'none', border: 'none', fontSize: '16px', fontWeight: '700', color: '#4B3635', cursor: 'pointer', padding: '2px 4px' }}>
                     +
                   </button>
                 </div>
@@ -1383,9 +1411,7 @@ function UserShop({ user, onLogout }) {
                   onClick={() => {
                     const finalSize = needsSizeSelection(selectedProduct) ? selectedSize : '';
                     handleAddToCart(selectedProduct, quantity, finalSize);
-                    alert(
-                      `Đã thêm ${quantity}x "${selectedProduct.ten_sp}"${finalSize ? ` (Size ${finalSize})` : ''} vào giỏ hàng!`
-                    );
+                    alert(`Đã thêm ${quantity}x "${selectedProduct.ten_sp}"${finalSize ? ` (Size ${finalSize})` : ''} vào giỏ hàng!`);
                   }}
                   style={{
                     width: '100%',
@@ -1430,206 +1456,540 @@ function UserShop({ user, onLogout }) {
           </div>
         </main>
       ) : activeView === 'profile' ? (
-        /* TRANG THÔNG TIN TÀI KHOẢN & ĐỔI MẬT KHẨU */
+        /* ==================== GIAO DIỆN PROFILE (ĐÚNG MẪU) ==================== */
         <main
           style={{
             width: '100%',
-            maxWidth: '960px',
+            maxWidth: '1060px',
             margin: '0 auto',
-            padding: '28px 28px 80px 28px',
+            padding: '24px 24px 72px 24px',
             boxSizing: 'border-box',
             flex: 1
           }}
         >
-          <button
-            type="button"
-            onClick={handleGoHome}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#5C4341',
-              fontSize: '14px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              padding: '4px 0',
-              marginBottom: '20px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <span>←</span>
-            <span>Quay lại Trang chủ</span>
-          </button>
-
-          <div
-            style={{
-              backgroundColor: '#FFFDFC',
-              border: '1.5px solid #E6D5D2',
-              borderRadius: '22px',
-              padding: '28px 32px',
-              boxShadow: '0 8px 24px rgba(140, 95, 92, 0.08)',
-              marginBottom: '22px'
-            }}
-          >
-            <h1
+          {/* Nút quay lại màu hồng + Tiêu đề PROFILE */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
+            <button
+              type="button"
+              onClick={handleGoHome}
+              title="Quay lại Trang chủ"
               style={{
-                margin: '0 0 6px 0',
-                fontFamily: "'Cormorant Garamond', Georgia, serif",
-                fontSize: '32px',
-                fontWeight: '700',
-                color: '#733A3E'
+                width: '68px',
+                height: '38px',
+                borderRadius: '999px',
+                border: 'none',
+                backgroundColor: '#F89AA8',
+                color: '#FFFFFF',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 3px 8px rgba(248, 154, 168, 0.35)'
               }}
             >
-              Thông tin tài khoản
-            </h1>
-            <p style={{ margin: '0 0 22px 0', fontSize: '14px', color: '#735754' }}>
-              Xem thông tin cá nhân và đổi mật khẩu tài khoản Arent Fashion của bạn.
-            </p>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
+              </svg>
+            </button>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '16px',
-                backgroundColor: '#FFF6F4',
-                border: '1px solid #EAD8D5',
-                borderRadius: '14px',
-                padding: '18px 20px'
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Họ và tên</div>
-                <div style={{ fontSize: '15px', fontWeight: '700', color: '#3B2827' }}>
-                  {user?.fullName || '-'}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Tên đăng nhập</div>
-                <div style={{ fontSize: '15px', fontWeight: '700', color: '#3B2827' }}>
-                  {user?.username || '-'}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Email</div>
-                <div style={{ fontSize: '15px', fontWeight: '600', color: '#3B2827' }}>
-                  {user?.email || 'Chưa cập nhật'}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Số điện thoại</div>
-                <div style={{ fontSize: '15px', fontWeight: '600', color: '#3B2827' }}>
-                  {user?.phone || 'Chưa cập nhật'}
-                </div>
-              </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <div style={{ fontSize: '12px', color: '#8A6562', marginBottom: '4px' }}>Địa chỉ</div>
-                <div style={{ fontSize: '15px', fontWeight: '600', color: '#3B2827' }}>
-                  {user?.address || 'Chưa cập nhật'}
-                </div>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingLeft: '46px' }}>
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: '30px',
+                  fontWeight: '800',
+                  letterSpacing: '1.5px',
+                  color: '#C79392'
+                }}
+              >
+                PROFILE
+              </h1>
             </div>
           </div>
 
+          {/* Khung kem viền nâu hồng */}
           <div
             style={{
-              backgroundColor: '#FFFDFC',
-              border: '1.5px solid #E6D5D2',
-              borderRadius: '22px',
-              padding: '28px 32px',
-              boxShadow: '0 8px 24px rgba(140, 95, 92, 0.08)'
+              backgroundColor: '#F6E8DA',
+              border: '3px solid #AF8888',
+              borderRadius: '30px',
+              padding: '32px 34px',
+              boxShadow: '0 8px 22px rgba(95, 68, 65, 0.16)',
+              display: 'flex',
+              gap: '34px',
+              flexWrap: 'wrap',
+              alignItems: 'stretch'
             }}
           >
-            <h2
+            {/* CỘT TRÁI: THÔNG TIN + NÚT LƯU */}
+            <form
+              onSubmit={handleSaveProfileInfo}
               style={{
-                margin: '0 0 18px 0',
-                fontFamily: "'Cormorant Garamond', Georgia, serif",
-                fontSize: '26px',
-                fontWeight: '700',
-                color: '#733A3E'
+                flex: '1 1 310px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                paddingRight: '26px',
+                borderRight: '1.5px solid #B99795'
               }}
             >
-              Đổi mật khẩu
-            </h2>
+              {[
+                { label: 'Tên đăng nhập', value: user?.username || '', readOnly: true },
+                { label: 'Họ và tên', value: profileName, onChange: (e) => setProfileName(e.target.value) },
+                {
+                  label: 'Số điện thoại',
+                  value: profilePhone,
+                  onChange: (e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+                },
+                { label: 'Địa chỉ', value: profileAddress, onChange: (e) => setProfileAddress(e.target.value) }
+              ].map((field) => (
+                <div
+                  key={field.label}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: '999px',
+                    padding: '10px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    boxShadow: '0 2px 6px rgba(95, 68, 65, 0.06)'
+                  }}
+                >
+                  <input
+                    type="text"
+                    readOnly={field.readOnly}
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder={field.label}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      outline: 'none',
+                      backgroundColor: 'transparent',
+                      fontSize: '14px',
+                      color: field.readOnly ? '#8A6562' : '#4B3635',
+                      fontWeight: '600'
+                    }}
+                  />
+                  <span style={{ color: '#9E5860', fontSize: '14px', flexShrink: 0 }} title={field.label}>
+                    ✎
+                  </span>
+                </div>
+              ))}
 
-            <form
-              onSubmit={handleChangePassword}
-              style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '460px' }}
-            >
+              {profileMsg && (
+                <div style={{ fontSize: '12.5px', fontWeight: '700', color: profileMsg.includes('Đã lưu') ? '#2F855A' : '#C53030', textAlign: 'center' }}>
+                  {profileMsg}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '6px' }}>
+                <button
+                  type="submit"
+                  style={{
+                    minWidth: '150px',
+                    padding: '10px 28px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    backgroundColor: '#C99594',
+                    color: '#FFFFFF',
+                    fontSize: '15px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Lưu
+                </button>
+              </div>
+            </form>
+
+            {/* CỘT PHẢI: THẺ ĐIỂM TÍN NHIỆM + CHI TIẾT ĐƠN HÀNG */}
+            <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              {/* Thẻ hồng Điểm tín nhiệm */}
+              <div
+                style={{
+                  backgroundColor: '#F4AAB6',
+                  borderRadius: '26px',
+                  padding: '18px 24px 22px 24px',
+                  color: '#1E1413'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: '700', paddingBottom: '12px', borderBottom: '1px solid rgba(30, 20, 19, 0.3)' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  <span>{user?.fullName || user?.username || 'Người dùng'}</span>
+                </div>
+                <div style={{ fontSize: '14px', fontWeight: '600', marginTop: '12px' }}>Điểm tín nhiệm:</div>
+                <div style={{ fontSize: '30px', fontWeight: '800', marginTop: '4px', letterSpacing: '0.5px' }}>
+                  100 ĐIỂM
+                </div>
+              </div>
+
+              {/* Chi tiết đơn hàng: 3 icon */}
               <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Mật khẩu hiện tại *
-                </label>
+                <div style={{ fontSize: '16px', fontWeight: '800', color: '#1E1413', marginBottom: '18px' }}>
+                  Chi tiết đơn hàng:
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', textAlign: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOrders('ChoXacNhan')}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', color: '#1E1413' }}
+                  >
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="6" width="20" height="14" rx="2" />
+                      <path d="M16 13h2" />
+                      <path d="M2 10h20" />
+                    </svg>
+                    <span style={{ fontSize: '12.5px', fontWeight: '600' }}>Chờ xác nhận</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOrders('ChoXacNhan')}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', color: '#1E1413' }}
+                  >
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                      <path d="m3.3 7 8.7 5 8.7-5" />
+                      <path d="M12 22V12" />
+                    </svg>
+                    <span style={{ fontSize: '12.5px', fontWeight: '600' }}>Chờ lấy hàng</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOrders('DangGiao')}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', color: '#1E1413' }}
+                  >
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="1" y="3" width="15" height="13" />
+                      <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                      <circle cx="5.5" cy="18.5" r="2.5" />
+                      <circle cx="18.5" cy="18.5" r="2.5" />
+                    </svg>
+                    <span style={{ fontSize: '12.5px', fontWeight: '600' }}>Chờ giao hàng</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Đổi mật khẩu */}
+              <form
+                onSubmit={handleChangePassword}
+                style={{
+                  borderTop: '1px dashed #C7A8A5',
+                  paddingTop: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}
+              >
+                <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#733A3E' }}>Đổi mật khẩu</div>
                 <input
                   type="password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu hiện tại"
-                  style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', fontSize: '14px', boxSizing: 'border-box' }}
+                  placeholder="Mật khẩu hiện tại"
+                  style={{ width: '100%', padding: '9px 14px', borderRadius: '999px', border: '1px solid #DFC9C5', backgroundColor: '#FFFFFF', fontSize: '13px', boxSizing: 'border-box' }}
                 />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Mật khẩu mới *
-                </label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu mới"
-                  style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', fontSize: '14px', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Nhập lại mật khẩu mới *
-                </label>
-                <input
-                  type="password"
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới"
-                  style={{ width: '100%', padding: '10px 14px', border: '1px solid #DFC9C5', borderRadius: '10px', fontSize: '14px', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              {passwordMsg.text && (
-                <div
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: '700',
-                    color: passwordMsg.type === 'success' ? '#2F855A' : '#C53030',
-                    backgroundColor: passwordMsg.type === 'success' ? '#E6FFFA' : '#FFF5F5',
-                    border: `1px solid ${passwordMsg.type === 'success' ? '#81E6D9' : '#FEB2B2'}`,
-                    borderRadius: '10px',
-                    padding: '9px 12px'
-                  }}
-                >
-                  {passwordMsg.text}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Mật khẩu mới"
+                    style={{ width: '100%', padding: '9px 14px', borderRadius: '999px', border: '1px solid #DFC9C5', backgroundColor: '#FFFFFF', fontSize: '13px', boxSizing: 'border-box' }}
+                  />
+                  <input
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu mới"
+                    style={{ width: '100%', padding: '9px 14px', borderRadius: '999px', border: '1px solid #DFC9C5', backgroundColor: '#FFFFFF', fontSize: '13px', boxSizing: 'border-box' }}
+                  />
                 </div>
-              )}
+                {passwordMsg.text && (
+                  <div style={{ fontSize: '12.5px', fontWeight: '700', color: passwordMsg.type === 'success' ? '#2F855A' : '#C53030' }}>
+                    {passwordMsg.text}
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="submit"
+                    disabled={changingPassword}
+                    style={{
+                      padding: '8px 22px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      backgroundColor: changingPassword ? '#D6C6C4' : '#AF8383',
+                      color: '#FFFFFF',
+                      fontSize: '13px',
+                      fontWeight: '700',
+                      cursor: changingPassword ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    {changingPassword ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </main>
+      ) : activeView === 'orders' ? (
+        /* ==================== GIAO DIỆN ĐƠN ĐÃ ĐẶT (ĐÚNG MẪU) ==================== */
+        <main
+          style={{
+            width: '100%',
+            maxWidth: '1060px',
+            margin: '0 auto',
+            padding: '24px 24px 72px 24px',
+            boxSizing: 'border-box',
+            flex: 1
+          }}
+        >
+          {/* Nút quay lại + Tiêu đề ĐƠN ĐÃ ĐẶT */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
+            <button
+              type="button"
+              onClick={handleOpenProfile}
+              title="Quay lại Profile"
+              style={{
+                width: '68px',
+                height: '38px',
+                borderRadius: '999px',
+                border: 'none',
+                backgroundColor: '#F89AA8',
+                color: '#FFFFFF',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 3px 8px rgba(248, 154, 168, 0.35)'
+              }}
+            >
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" />
+              </svg>
+            </button>
 
-              <div style={{ marginTop: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', paddingLeft: '46px' }}>
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1E1413" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <line x1="8" y1="10" x2="16" y2="10" />
+                <line x1="8" y1="14" x2="16" y2="14" />
+                <line x1="8" y1="18" x2="12" y2="18" />
+              </svg>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: '30px',
+                  fontWeight: '800',
+                  letterSpacing: '1.2px',
+                  color: '#C79392'
+                }}
+              >
+                ĐƠN ĐÃ ĐẶT
+              </h1>
+            </div>
+          </div>
+
+          {/* Khung kem viền nâu hồng */}
+          <div
+            style={{
+              backgroundColor: '#F6E8DA',
+              border: '3px solid #AF8888',
+              borderRadius: '30px',
+              padding: '24px 32px 34px 32px',
+              boxShadow: '0 8px 22px rgba(95, 68, 65, 0.16)'
+            }}
+          >
+            {/* 4 Tab trạng thái */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-around',
+                alignItems: 'center',
+                gap: '16px',
+                borderBottom: '1.5px solid #B99795',
+                marginBottom: '26px',
+                flexWrap: 'wrap'
+              }}
+            >
+              {ORDER_TAB_LIST.map((tab) => {
+                const isActive = activeOrderTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveOrderTab(tab.key)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      borderBottom: isActive ? '4px solid #6E4543' : '4px solid transparent',
+                      padding: '8px 14px 10px 14px',
+                      marginBottom: '-2px',
+                      fontSize: '18px',
+                      fontWeight: isActive ? '800' : '600',
+                      color: isActive ? '#1E1413' : '#635351',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Danh sách thẻ đơn hàng */}
+            {loadingOrders ? (
+              <p style={{ textAlign: 'center', color: '#735754' }}>Đang tải danh sách đơn đã đặt...</p>
+            ) : filteredOrders.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '42px 16px', color: '#735754' }}>
+                <p style={{ margin: '0 0 14px 0', fontSize: '15px' }}>Chưa có đơn hàng nào trong mục này.</p>
                 <button
-                  type="submit"
-                  disabled={changingPassword}
-                  style={{
-                    padding: '10px 26px',
-                    backgroundColor: changingPassword ? '#D6C6C4' : '#AF8383',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '999px',
-                    fontSize: '14px',
-                    fontWeight: '700',
-                    cursor: changingPassword ? 'not-allowed' : 'pointer'
-                  }}
+                  type="button"
+                  onClick={handleGoHome}
+                  style={{ padding: '9px 22px', borderRadius: '999px', border: 'none', backgroundColor: '#AF8383', color: '#FFFFFF', fontWeight: '700', cursor: 'pointer' }}
                 >
-                  {changingPassword ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+                  Tiếp tục mua sắm
                 </button>
               </div>
-            </form>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {filteredOrders.map((order) => {
+                  const statusMeta = getOrderStatusMeta(order.trang_thai_dh);
+                  const firstItem = (order.chi_tiet || [])[0];
+                  const itemImg = firstItem?.hinh_anh || sampleDressImg;
+                  const itemTitle = firstItem?.ten_sp || `Đơn hàng #${order.ma_dh}`;
+                  const extraCount = Math.max(0, (order.chi_tiet || []).length - 1);
+                  const isCancelled = order.trang_thai_dh === 'DaHuy';
+
+                  return (
+                    <div
+                      key={order.ma_dh}
+                      style={{
+                        display: 'flex',
+                        gap: '22px',
+                        alignItems: 'stretch',
+                        flexWrap: 'wrap'
+                      }}
+                    >
+                      {/* Ảnh sản phẩm */}
+                      <div
+                        style={{
+                          width: '126px',
+                          height: '166px',
+                          borderRadius: '4px',
+                          overflow: 'hidden',
+                          border: '1px solid #B99795',
+                          backgroundColor: '#FAF5F0',
+                          flexShrink: 0
+                        }}
+                      >
+                        <img
+                          src={itemImg}
+                          alt={itemTitle}
+                          onError={(e) => {
+                            if (e.currentTarget.src !== sampleDressImg) e.currentTarget.src = sampleDressImg;
+                          }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </div>
+
+                      {/* Thẻ thông tin đơn hàng */}
+                      <div
+                        style={{
+                          flex: '1 1 320px',
+                          backgroundColor: '#ECE0D1',
+                          borderRadius: '20px',
+                          padding: '18px 24px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          position: 'relative',
+                          minHeight: '166px',
+                          boxSizing: 'border-box'
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+                            <h3
+                              style={{
+                                margin: '8px 0 8px 0',
+                                fontFamily: "'Cormorant Garamond', Georgia, serif",
+                                fontSize: '21px',
+                                fontWeight: '800',
+                                color: '#1E1413',
+                                textTransform: 'uppercase'
+                              }}
+                            >
+                              {itemTitle}
+                              {extraCount > 0 ? ` (+${extraCount} SP)` : ''}
+                            </h3>
+                            <span style={{ fontSize: '13.5px', fontWeight: '700', color: statusMeta.color, whiteSpace: 'nowrap' }}>
+                              {statusMeta.label}
+                            </span>
+                          </div>
+
+                          <div style={{ fontSize: '13.5px', color: '#5C4D4B', lineHeight: 1.6 }}>
+                            {order.ghi_chu && <div>{order.ghi_chu}</div>}
+                            <div>
+                              Ngày đặt: {formatDateShort(order.ngay_dat)} •{' '}
+                              <strong>{Number(order.tong_thanh_toan).toLocaleString('vi-VN')} VND</strong> ({order.phuong_thuc_tt || 'COD'})
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
+                          {isCancelled ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCancelOrder(order)}
+                              style={{
+                                padding: '7px 18px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                backgroundColor: '#E1CBB0',
+                                color: '#2B1E1D',
+                                fontSize: '13.5px',
+                                fontWeight: '700',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Chi tiết hủy đơn
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleBuyAgainFromOrder(order)}
+                              style={{
+                                padding: '7px 20px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                backgroundColor: '#E1CBB0',
+                                color: '#2B1E1D',
+                                fontSize: '13.5px',
+                                fontWeight: '700',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Mua lại
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </main>
       ) : activeView === 'category' ? (
@@ -1663,89 +2023,45 @@ function UserShop({ user, onLogout }) {
             }}
           >
             <div className="arent-hero-layout">
-              <div
-                onClick={() => handleSelectCategory('Tất cả')}
-                style={{
-                  flex: '0 0 auto',
-                  width: 'min(360px, 100%)',
-                  cursor: 'pointer'
-                }}
-              >
-                <img
-                  src={heroCardImg}
-                  alt="Arent Dress Rental"
-                  style={{
-                    width: '100%',
-                    height: 'auto',
-                    display: 'block',
-                    borderRadius: '18px'
-                  }}
-                />
+              <div onClick={() => handleSelectCategory('Tất cả')} style={{ flex: '0 0 auto', width: 'min(360px, 100%)', cursor: 'pointer' }}>
+                <img src={heroCardImg} alt="Arent Dress Rental" style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '18px' }} />
               </div>
 
               <div className="arent-hero-collage">
                 <img src={floralTlImg} alt="" className="arent-floral-tl" />
                 <img src={floralBrImg} alt="" className="arent-floral-br" />
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-crown"
-                  onClick={() => handleSelectCategory('Vương miện')}
-                >
+                <button type="button" className="arent-category-item arent-cat-crown" onClick={() => handleSelectCategory('Vương miện')}>
                   <img src={catCrownImg} alt="Vương miện" style={{ width: 'clamp(118px, 12.5vw, 174px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">VƯƠNG MIỆN</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-dress"
-                  onClick={() => handleSelectCategory('Trang phục')}
-                >
+                <button type="button" className="arent-category-item arent-cat-dress" onClick={() => handleSelectCategory('Trang phục')}>
                   <img src={catDressImg} alt="Trang phục" style={{ width: 'clamp(104px, 10.5vw, 144px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">TRANG PHỤC</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-jewelry"
-                  onClick={() => handleSelectCategory('Trang sức')}
-                >
+                <button type="button" className="arent-category-item arent-cat-jewelry" onClick={() => handleSelectCategory('Trang sức')}>
                   <img src={catJewelryImg} alt="Trang sức" style={{ width: 'clamp(108px, 11vw, 152px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">TRANG SỨC</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-hair"
-                  onClick={() => handleSelectCategory('Cài tóc')}
-                >
+                <button type="button" className="arent-category-item arent-cat-hair" onClick={() => handleSelectCategory('Cài tóc')}>
                   <img src={catHairCombImg} alt="Cài tóc" style={{ width: 'clamp(120px, 12.5vw, 172px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">CÀI TÓC</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-clutch"
-                  onClick={() => handleSelectCategory('Ví cầm tay')}
-                >
+                <button type="button" className="arent-category-item arent-cat-clutch" onClick={() => handleSelectCategory('Ví cầm tay')}>
                   <img src={catClutchImg} alt="Ví cầm tay" style={{ width: 'clamp(98px, 10vw, 138px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">VÍ CẦM TAY</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-shoes"
-                  onClick={() => handleSelectCategory('Giày')}
-                >
+                <button type="button" className="arent-category-item arent-cat-shoes" onClick={() => handleSelectCategory('Giày')}>
                   <img src={catShoesImg} alt="Giày" style={{ width: 'clamp(112px, 11.5vw, 154px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">GIÀY</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="arent-category-item arent-cat-fan"
-                  onClick={() => handleSelectCategory('Phụ kiện')}
-                >
+                <button type="button" className="arent-category-item arent-cat-fan" onClick={() => handleSelectCategory('Phụ kiện')}>
                   <img src={catFanImg} alt="Phụ kiện" style={{ width: 'clamp(108px, 11vw, 148px)', height: 'auto', objectFit: 'contain' }} />
                   <span className="arent-category-label">PHỤ KIỆN</span>
                 </button>
@@ -1766,38 +2082,11 @@ function UserShop({ user, onLogout }) {
             }}
           >
             <div style={{ textAlign: 'center', marginBottom: '56px' }}>
-              <img
-                src={floralDividerImg}
-                alt=""
-                style={{
-                  width: 'min(460px, 82%)',
-                  height: 'auto',
-                  display: 'block',
-                  margin: '0 auto 10px auto'
-                }}
-              />
+              <img src={floralDividerImg} alt="" style={{ width: 'min(460px, 82%)', height: 'auto', display: 'block', margin: '0 auto 10px auto' }} />
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '18px',
-                  maxWidth: '720px',
-                  margin: '0 auto'
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    flex: 1,
-                    height: '1px',
-                    background: 'linear-gradient(90deg, transparent 0%, #C59B9B 100%)'
-                  }}
-                />
-                <span aria-hidden="true" style={{ color: '#AF8383', fontSize: '14px', lineHeight: 1 }}>
-                  ✦
-                </span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '18px', maxWidth: '720px', margin: '0 auto' }}>
+                <span aria-hidden="true" style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, transparent 0%, #C59B9B 100%)' }} />
+                <span aria-hidden="true" style={{ color: '#AF8383', fontSize: '14px', lineHeight: 1 }}>✦</span>
                 <h2
                   style={{
                     margin: 0,
@@ -1813,17 +2102,8 @@ function UserShop({ user, onLogout }) {
                 >
                   MỤC NỔI BẬT
                 </h2>
-                <span aria-hidden="true" style={{ color: '#AF8383', fontSize: '14px', lineHeight: 1 }}>
-                  ✦
-                </span>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    flex: 1,
-                    height: '1px',
-                    background: 'linear-gradient(90deg, #C59B9B 0%, transparent 100%)'
-                  }}
-                />
+                <span aria-hidden="true" style={{ color: '#AF8383', fontSize: '14px', lineHeight: 1 }}>✦</span>
+                <span aria-hidden="true" style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, #C59B9B 0%, transparent 100%)' }} />
               </div>
 
               {(selectedCategory !== 'Tất cả' || searchTerm.trim() !== '') && (
@@ -1832,16 +2112,7 @@ function UserShop({ user, onLogout }) {
                     <button
                       type="button"
                       onClick={() => setSelectedCategory('Tất cả')}
-                      style={{
-                        backgroundColor: '#AF8383',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        borderRadius: '999px',
-                        padding: '6px 14px',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: 'pointer'
-                      }}
+                      style={{ backgroundColor: '#AF8383', color: '#FFFFFF', border: 'none', borderRadius: '999px', padding: '6px 14px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
                     >
                       Danh mục: {selectedCategory} ✕
                     </button>
@@ -1850,16 +2121,7 @@ function UserShop({ user, onLogout }) {
                     <button
                       type="button"
                       onClick={() => setSearchTerm('')}
-                      style={{
-                        backgroundColor: '#D9D9D9',
-                        color: '#3B2827',
-                        border: 'none',
-                        borderRadius: '999px',
-                        padding: '6px 14px',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: 'pointer'
-                      }}
+                      style={{ backgroundColor: '#D9D9D9', color: '#3B2827', border: 'none', borderRadius: '999px', padding: '6px 14px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}
                     >
                       Tìm: "{searchTerm}" ✕
                     </button>
@@ -1891,33 +2153,48 @@ function UserShop({ user, onLogout }) {
         <span>Arent Fashion • Cửa hàng thời trang & phụ kiện cao cấp</span>
       </footer>
 
+      {/* MODAL CHI TIẾT HỦY ĐƠN */}
+      {selectedCancelOrder && (
+        <div
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(59, 40, 39, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 95 }}
+          onClick={() => setSelectedCancelOrder(null)}
+        >
+          <div
+            style={{ backgroundColor: '#FFFDFC', borderRadius: '18px', border: '2px solid #AF8383', maxWidth: '420px', width: '100%', padding: '24px 26px', boxShadow: '0 12px 32px rgba(0,0,0,0.2)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 10px 0', color: '#C53030', fontSize: '20px', fontFamily: "'Playfair Display', Georgia, serif" }}>
+              Chi tiết hủy đơn #{selectedCancelOrder.ma_dh}
+            </h3>
+            <div style={{ fontSize: '13.5px', color: '#4B3635', lineHeight: 1.65, marginBottom: '18px' }}>
+              <div><strong>Trạng thái:</strong> Đã hủy</div>
+              <div><strong>Ngày đặt:</strong> {formatDateShort(selectedCancelOrder.ngay_dat)}</div>
+              <div><strong>Người nhận:</strong> {selectedCancelOrder.nguoi_nhan} ({selectedCancelOrder.sdt_nhan})</div>
+              <div><strong>Địa chỉ:</strong> {selectedCancelOrder.dia_chi_giao}</div>
+              <div><strong>Tổng tiền:</strong> {Number(selectedCancelOrder.tong_thanh_toan).toLocaleString('vi-VN')} VND</div>
+              {selectedCancelOrder.ghi_chu && <div><strong>Ghi chú:</strong> {selectedCancelOrder.ghi_chu}</div>}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setSelectedCancelOrder(null)}
+                style={{ padding: '8px 20px', borderRadius: '999px', border: 'none', backgroundColor: '#AF8383', color: '#FFFFFF', fontWeight: '700', cursor: 'pointer' }}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL XÁC NHẬN ĐẶT MUA NGAY */}
       {selectedProduct && showBuyNowModal && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(59, 40, 39, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            zIndex: 80
-          }}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(59, 40, 39, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 80 }}
           onClick={() => setShowBuyNowModal(false)}
         >
           <div
-            style={{
-              backgroundColor: '#FFFDFC',
-              borderRadius: '18px',
-              border: '2px solid #AF8383',
-              maxWidth: '480px',
-              width: '100%',
-              maxHeight: '92vh',
-              overflowY: 'auto',
-              padding: '24px 28px',
-              boxShadow: '0 12px 32px rgba(0,0,0,0.2)'
-            }}
+            style={{ backgroundColor: '#FFFDFC', borderRadius: '18px', border: '2px solid #AF8383', maxWidth: '480px', width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: '24px 28px', boxShadow: '0 12px 32px rgba(0,0,0,0.2)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: '0 0 6px 0', color: '#733A3E', fontSize: '21px', fontFamily: "'Playfair Display', Georgia, serif" }}>
@@ -1930,94 +2207,38 @@ function UserShop({ user, onLogout }) {
 
             <form onSubmit={handlePurchaseSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Họ và tên người nhận *
-                </label>
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nhập họ tên"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
-                />
+                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Họ và tên người nhận *</label>
+                <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nhập họ tên" style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Số điện thoại *
-                </label>
-                <input
-                  type="tel"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  placeholder="090..."
-                  maxLength={10}
-                  inputMode="numeric"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
-                />
+                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Số điện thoại *</label>
+                <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="090..." maxLength={10} inputMode="numeric" style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Địa chỉ giao hàng *
-                </label>
-                <input
-                  type="text"
-                  value={shippingAddress}
-                  onChange={(e) => setShippingAddress(e.target.value)}
-                  placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
-                />
+                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Địa chỉ giao hàng *</label>
+                <input type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP..." style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
-                  Ghi chú (tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  value={orderNote}
-                  onChange={(e) => setOrderNote(e.target.value)}
-                  placeholder="VD: Giao giờ hành chính, gọi trước khi giao..."
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }}
-                />
+                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Ghi chú (tùy chọn)</label>
+                <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="VD: Giao giờ hành chính, gọi trước khi giao..." style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
               {renderPaymentSection(buyNowTotal, buyNowTransferContent)}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                 <span style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
-                <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>
-                  {buyNowTotal.toLocaleString('vi-VN')}VND
-                </span>
+                <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{buyNowTotal.toLocaleString('vi-VN')}VND</span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowBuyNowModal(false)}
-                  style={{ padding: '9px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}
-                >
+                <button type="button" onClick={() => setShowBuyNowModal(false)} style={{ padding: '9px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}>
                   Hủy
                 </button>
-                <button
-                  type="submit"
-                  disabled={submittingOrder}
-                  style={{
-                    padding: '9px 22px',
-                    backgroundColor: submittingOrder ? '#D6C6C4' : '#CD9593',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '999px',
-                    cursor: submittingOrder ? 'not-allowed' : 'pointer',
-                    fontWeight: '700'
-                  }}
-                >
-                  {submittingOrder
-                    ? 'Đang đặt...'
-                    : paymentMethod === 'Chuyển khoản'
-                      ? 'Tôi đã chuyển khoản'
-                      : 'Xác nhận đặt mua'}
+                <button type="submit" disabled={submittingOrder} style={{ padding: '9px 22px', backgroundColor: submittingOrder ? '#D6C6C4' : '#CD9593', color: '#fff', border: 'none', borderRadius: '999px', cursor: submittingOrder ? 'not-allowed' : 'pointer', fontWeight: '700' }}>
+                  {submittingOrder ? 'Đang đặt...' : paymentMethod === 'Chuyển khoản' ? 'Tôi đã chuyển khoản' : 'Xác nhận đặt mua'}
                 </button>
               </div>
             </form>
@@ -2028,30 +2249,11 @@ function UserShop({ user, onLogout }) {
       {/* MODAL GIỎ HÀNG */}
       {showCartModal && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(59, 40, 39, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            zIndex: 80
-          }}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(59, 40, 39, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 80 }}
           onClick={() => setShowCartModal(false)}
         >
           <div
-            style={{
-              backgroundColor: '#FFFDFC',
-              borderRadius: '18px',
-              border: '2px solid #AF8383',
-              maxWidth: '480px',
-              width: '100%',
-              maxHeight: '92vh',
-              overflowY: 'auto',
-              padding: '24px 28px',
-              boxShadow: '0 12px 32px rgba(0,0,0,0.2)'
-            }}
+            style={{ backgroundColor: '#FFFDFC', borderRadius: '18px', border: '2px solid #AF8383', maxWidth: '480px', width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: '24px 28px', boxShadow: '0 12px 32px rgba(0,0,0,0.2)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: '0 0 14px 0', color: '#733A3E', fontSize: '20px', fontFamily: "'Playfair Display', Georgia, serif" }}>
@@ -2063,57 +2265,21 @@ function UserShop({ user, onLogout }) {
               <form onSubmit={handleCartCheckout} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '220px', overflowY: 'auto' }}>
                   {cartItems.map((item) => (
-                    <div
-                      key={`${item.ma_sp}-${item.size || ''}`}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '10px 12px',
-                        backgroundColor: '#FFF2F2',
-                        borderRadius: '10px',
-                        gap: '10px'
-                      }}
-                    >
+                    <div key={`${item.ma_sp}-${item.size || ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', backgroundColor: '#FFF2F2', borderRadius: '10px', gap: '10px' }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: '700', fontSize: '14px' }}>
-                          {item.ten_sp}{' '}
-                          {item.size ? (
-                            <span style={{ fontSize: '12px', color: '#735754' }}>(Size {item.size})</span>
-                          ) : null}
+                          {item.ten_sp} {item.size ? <span style={{ fontSize: '12px', color: '#735754' }}>(Size {item.size})</span> : null}
                         </div>
-                        <div style={{ fontSize: '13px', fontWeight: '700', color: '#DB5898' }}>
-                          {Number(item.gia_ban).toLocaleString('vi-VN')}VND
-                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: '700', color: '#DB5898' }}>{Number(item.gia_ban).toLocaleString('vi-VN')}VND</div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateCartQty(item.ma_sp, item.size || '', -1)}
-                          style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}
-                        >
-                          -
-                        </button>
-                        <span style={{ minWidth: '18px', textAlign: 'center', fontWeight: '700', fontSize: '13px' }}>
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateCartQty(item.ma_sp, item.size || '', 1)}
-                          style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}
-                        >
-                          +
-                        </button>
+                        <button type="button" onClick={() => handleUpdateCartQty(item.ma_sp, item.size || '', -1)} style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}>-</button>
+                        <span style={{ minWidth: '18px', textAlign: 'center', fontWeight: '700', fontSize: '13px' }}>{item.quantity}</span>
+                        <button type="button" onClick={() => handleUpdateCartQty(item.ma_sp, item.size || '', 1)} style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #AF8383', background: '#fff', cursor: 'pointer', fontWeight: '700' }}>+</button>
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setCartItems((prev) =>
-                            prev.filter(
-                              (c) => !(c.ma_sp === item.ma_sp && (c.size || '') === (item.size || ''))
-                            )
-                          )
-                        }
+                        onClick={() => setCartItems((prev) => prev.filter((c) => !(c.ma_sp === item.ma_sp && (c.size || '') === (item.size || ''))))}
                         style={{ background: 'none', border: 'none', color: '#A94442', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
                       >
                         Xóa
@@ -2122,83 +2288,31 @@ function UserShop({ user, onLogout }) {
                   ))}
                 </div>
 
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Họ và tên người nhận *"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
-                />
-                <input
-                  type="tel"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  placeholder="Số điện thoại *"
-                  maxLength={10}
-                  inputMode="numeric"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
-                />
-                <input
-                  type="text"
-                  value={shippingAddress}
-                  onChange={(e) => setShippingAddress(e.target.value)}
-                  placeholder="Địa chỉ giao hàng *"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
-                />
-                <input
-                  type="text"
-                  value={orderNote}
-                  onChange={(e) => setOrderNote(e.target.value)}
-                  placeholder="Ghi chú đơn hàng (tùy chọn)"
-                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
-                />
+                <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Họ và tên người nhận *" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
+                <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Số điện thoại *" maxLength={10} inputMode="numeric" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
+                <input type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} placeholder="Địa chỉ giao hàng *" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
+                <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Ghi chú đơn hàng (tùy chọn)" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
 
                 {renderPaymentSection(totalCartAmount, cartTransferContent)}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                   <span style={{ fontSize: '14px', fontWeight: '700', color: '#634846' }}>Tổng cộng:</span>
-                  <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>
-                    {totalCartAmount.toLocaleString('vi-VN')}VND
-                  </span>
+                  <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{totalCartAmount.toLocaleString('vi-VN')}VND</span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowCartModal(false)}
-                    style={{ padding: '8px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}
-                  >
+                  <button type="button" onClick={() => setShowCartModal(false)} style={{ padding: '8px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}>
                     Đóng
                   </button>
-                  <button
-                    type="submit"
-                    disabled={submittingOrder}
-                    style={{
-                      padding: '8px 22px',
-                      backgroundColor: submittingOrder ? '#D6C6C4' : '#CD9593',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '999px',
-                      cursor: submittingOrder ? 'not-allowed' : 'pointer',
-                      fontWeight: '700'
-                    }}
-                  >
-                    {submittingOrder
-                      ? 'Đang đặt...'
-                      : paymentMethod === 'Chuyển khoản'
-                        ? 'Tôi đã chuyển khoản'
-                        : 'Đặt mua tất cả'}
+                  <button type="submit" disabled={submittingOrder} style={{ padding: '8px 22px', backgroundColor: submittingOrder ? '#D6C6C4' : '#CD9593', color: '#fff', border: 'none', borderRadius: '999px', cursor: submittingOrder ? 'not-allowed' : 'pointer', fontWeight: '700' }}>
+                    {submittingOrder ? 'Đang đặt...' : paymentMethod === 'Chuyển khoản' ? 'Tôi đã chuyển khoản' : 'Đặt mua tất cả'}
                   </button>
                 </div>
               </form>
             )}
             {cartItems.length === 0 && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowCartModal(false)}
-                  style={{ padding: '8px 20px', backgroundColor: '#AF8383', color: '#fff', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}
-                >
+                <button type="button" onClick={() => setShowCartModal(false)} style={{ padding: '8px 20px', backgroundColor: '#AF8383', color: '#fff', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}>
                   Đóng
                 </button>
               </div>
@@ -2210,58 +2324,19 @@ function UserShop({ user, onLogout }) {
       {/* MODAL THÔNG BÁO CHỜ XÁC NHẬN ĐƠN */}
       {orderNotice && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(59, 40, 39, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            zIndex: 100
-          }}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(59, 40, 39, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 100 }}
           onClick={() => setOrderNotice(null)}
         >
           <div
-            style={{
-              backgroundColor: '#FFFDFC',
-              borderRadius: '20px',
-              border: '2px solid #AF8383',
-              maxWidth: '460px',
-              width: '100%',
-              padding: '28px 28px 24px 28px',
-              boxShadow: '0 14px 36px rgba(0,0,0,0.22)',
-              textAlign: 'center'
-            }}
+            style={{ backgroundColor: '#FFFDFC', borderRadius: '20px', border: '2px solid #AF8383', maxWidth: '460px', width: '100%', padding: '28px 28px 24px 28px', boxShadow: '0 14px 36px rgba(0,0,0,0.22)', textAlign: 'center' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#FEFCBF',
-                color: '#975A16',
-                border: '1px solid #F6E05E',
-                borderRadius: '999px',
-                padding: '6px 16px',
-                fontSize: '13px',
-                fontWeight: '700',
-                marginBottom: '12px'
-              }}
-            >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#FEFCBF', color: '#975A16', border: '1px solid #F6E05E', borderRadius: '999px', padding: '6px 16px', fontSize: '13px', fontWeight: '700', marginBottom: '12px' }}>
               <span>⏳</span>
               <span>Chờ xác nhận đơn</span>
             </div>
 
-            <h3
-              style={{
-                margin: '0 0 8px 0',
-                color: '#733A3E',
-                fontSize: '23px',
-                fontFamily: "'Playfair Display', Georgia, serif"
-              }}
-            >
+            <h3 style={{ margin: '0 0 8px 0', color: '#733A3E', fontSize: '23px', fontFamily: "'Playfair Display', Georgia, serif" }}>
               Đặt hàng thành công{orderNotice.maDh ? ` (#${orderNotice.maDh})` : ''}!
             </h3>
 
@@ -2271,56 +2346,33 @@ function UserShop({ user, onLogout }) {
                 : 'Đơn hàng của bạn đang ở trạng thái chờ xác nhận. Cửa hàng sẽ sớm liên hệ và giao hàng cho bạn!'}
             </p>
 
-            <div
-              style={{
-                backgroundColor: '#FFF6F4',
-                border: '1px solid #E6D5D2',
-                borderRadius: '12px',
-                padding: '14px 16px',
-                textAlign: 'left',
-                fontSize: '13.5px',
-                color: '#4B3635',
-                lineHeight: 1.65,
-                marginBottom: '20px'
-              }}
-            >
-              <div>
-                <strong>Sản phẩm:</strong> {orderNotice.summary}
-              </div>
-              <div>
-                <strong>Tổng tiền:</strong>{' '}
-                <strong style={{ color: '#DB5898' }}>
-                  {Number(orderNotice.total).toLocaleString('vi-VN')} VND
-                </strong>
-              </div>
-              <div>
-                <strong>Thanh toán:</strong> {orderNotice.paymentMethod}
-              </div>
-              <div>
-                <strong>Người nhận:</strong> {orderNotice.customerName} ({orderNotice.customerPhone})
-              </div>
-              <div>
-                <strong>Địa chỉ giao:</strong> {orderNotice.shippingAddress}
-              </div>
+            <div style={{ backgroundColor: '#FFF6F4', border: '1px solid #E6D5D2', borderRadius: '12px', padding: '14px 16px', textAlign: 'left', fontSize: '13.5px', color: '#4B3635', lineHeight: 1.65, marginBottom: '20px' }}>
+              <div><strong>Sản phẩm:</strong> {orderNotice.summary}</div>
+              <div><strong>Tổng tiền:</strong> <strong style={{ color: '#DB5898' }}>{Number(orderNotice.total).toLocaleString('vi-VN')} VND</strong></div>
+              <div><strong>Thanh toán:</strong> {orderNotice.paymentMethod}</div>
+              <div><strong>Người nhận:</strong> {orderNotice.customerName} ({orderNotice.customerPhone})</div>
+              <div><strong>Địa chỉ giao:</strong> {orderNotice.shippingAddress}</div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOrderNotice(null)}
-              style={{
-                minWidth: '140px',
-                padding: '10px 28px',
-                backgroundColor: '#AF8383',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '999px',
-                fontSize: '15px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
-            >
-              Đã hiểu
-            </button>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOrderNotice(null);
+                  handleOpenOrders('ChoXacNhan');
+                }}
+                style={{ minWidth: '140px', padding: '10px 22px', backgroundColor: '#F6E8DA', color: '#733A3E', border: '1px solid #AF8383', borderRadius: '999px', fontSize: '14px', fontWeight: '700', cursor: 'pointer' }}
+              >
+                Xem đơn đã đặt
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrderNotice(null)}
+                style={{ minWidth: '120px', padding: '10px 24px', backgroundColor: '#AF8383', color: '#FFFFFF', border: 'none', borderRadius: '999px', fontSize: '14px', fontWeight: '700', cursor: 'pointer' }}
+              >
+                Đã hiểu
+              </button>
+            </div>
           </div>
         </div>
       )}
