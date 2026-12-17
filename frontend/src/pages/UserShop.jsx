@@ -1158,49 +1158,65 @@ function UserShop({ user, onLogout }) {
               flex: 1
             }}
           >
-            <div style={{ textAlign: 'center', marginBottom: '64px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '56px' }}>
               <img
                 src={floralDividerImg}
                 alt=""
                 style={{
-                  width: 'min(900px, 92%)',
+                  width: 'min(460px, 82%)',
                   height: 'auto',
                   display: 'block',
-                  margin: '0 auto 22px auto'
+                  margin: '0 auto 10px auto'
                 }}
               />
 
-              <div style={{ position: 'relative', display: 'inline-block', userSelect: 'none' }}>
-                <div
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '18px',
+                  maxWidth: '720px',
+                  margin: '0 auto'
+                }}
+              >
+                <span
                   aria-hidden="true"
                   style={{
+                    flex: 1,
+                    height: '1px',
+                    background: 'linear-gradient(90deg, transparent 0%, #C59B9B 100%)'
+                  }}
+                />
+                <span aria-hidden="true" style={{ color: '#AF8383', fontSize: '14px', lineHeight: 1 }}>
+                  ✦
+                </span>
+                <h2
+                  style={{
+                    margin: 0,
                     fontFamily: "'Cormorant Garamond', Georgia, serif",
-                    fontSize: 'clamp(42px, 5vw, 66px)',
+                    fontSize: 'clamp(32px, 3.8vw, 46px)',
                     fontWeight: '700',
-                    letterSpacing: '3px',
-                    color: 'rgba(115, 58, 62, 0.16)',
-                    lineHeight: 1,
-                    transform: 'translateY(10px) scale(1.06)',
+                    letterSpacing: '4px',
+                    color: '#6F3A3D',
+                    lineHeight: 1.1,
+                    textShadow: '0 2px 10px rgba(175, 131, 131, 0.22)',
                     whiteSpace: 'nowrap'
                   }}
                 >
                   MỤC NỔI BẬT
-                </div>
-                <h2
-                  style={{
-                    position: 'relative',
-                    margin: 0,
-                    marginTop: '-42px',
-                    fontFamily: "'Cormorant Garamond', Georgia, serif",
-                    fontSize: 'clamp(36px, 4.3vw, 54px)',
-                    fontWeight: '700',
-                    letterSpacing: '2px',
-                    color: '#733A3E',
-                    lineHeight: 1.05
-                  }}
-                >
-                  MỤC NỔI BẬT
                 </h2>
+                <span aria-hidden="true" style={{ color: '#AF8383', fontSize: '14px', lineHeight: 1 }}>
+                  ✦
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    flex: 1,
+                    height: '1px',
+                    background: 'linear-gradient(90deg, #C59B9B 0%, transparent 100%)'
+                  }}
+                />
               </div>
 
               {(selectedCategory !== 'Tất cả' || searchTerm.trim() !== '') && (
