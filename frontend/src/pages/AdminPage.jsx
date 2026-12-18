@@ -15,10 +15,8 @@ const USER_STATUS_OPTIONS = [
 
 const ROLE_OPTIONS = [
   { value: 1, key: 'Admin', label: 'Quản trị viên', bg: '#FED7D7', color: '#9B2C2C' },
-  { value: 2, key: 'QuanLy', label: 'Quản lý cửa hàng', bg: '#E9D8FD', color: '#553C9A' },
-  { value: 3, key: 'NVBanHang', label: 'NV Bán hàng', bg: '#BEE3F8', color: '#2B6CB0' },
-  { value: 4, key: 'NVKho', label: 'NV Kho', bg: '#FEFCBF', color: '#975A16' },
-  { value: 5, key: 'KhachHang', label: 'Khách hàng', bg: '#C6F6D5', color: '#276749' }
+  { value: 2, key: 'NVBanHang', label: 'NV Bán hàng', bg: '#BEE3F8', color: '#2B6CB0' },
+  { value: 3 key: 'KhachHang', label: 'Khách hàng', bg: '#C6F6D5', color: '#276749' }
 ];
 
 const ORDER_STATUS_OPTIONS = [
@@ -33,6 +31,8 @@ const PAYMENT_METHODS = ['COD', 'Chuyển khoản', 'Ví MoMo'];
 
 const DEFAULT_CATEGORIES = ['Vương miện', 'Trang phục', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
 const EXCLUDED_CATEGORIES = new Set(['dây chuyền', 'bông tai']);
+const STAFF_ROLE_NAMES = ['NVBanHang'];
+const FINALIZED_ORDER_STATUSES = new Set(['HoanThanh', 'DaHuy']);
 const formatOrderCode = (seq) => `AR${String(seq).padStart(8, '0')}`;
 const MAX_IMAGE_SIZE_BYTES = 1.5 * 1024 * 1024;
 const PHONE_REGEX = /^0\d{9}$/;
@@ -64,6 +64,12 @@ const formatDateTime = (dateStr) => {
 };
 
 function AdminPage({ user, onLogout }) {
+  const isStaff =
+    user?.role !== 'admin' &&
+    user?.roleName !== 'Admin' &&
+    (user?.role === 'staff' || STAFF_ROLE_NAMES.includes(user?.roleName));
+  const currentRoleLabel =
+    ROLE_OPTIONS.find((r) => r.key === user?.roleName)?.label || (isStaff ? 'Nhân viên' : 'Admin');
   // 'dashboard' | 'sanpham' | 'donhang' | 'doanhthu' | 'nguoidung'
   const [activeMenu, setActiveMenu] = useState('dashboard');
   const [topDropdown, setTopDropdown] = useState(null); // 'settings' | 'admin' | null
@@ -207,8 +213,10 @@ function AdminPage({ user, onLogout }) {
   useEffect(() => {
     fetchProducts();
     fetchOrders();
-    fetchUsers();
-  }, []);
+    if (!isStaff) {
+      fetchUsers();
+    }
+  }, [isStaff]);
 
   // --- LOGIC SẢN PHẨM ---
   const categoryList = Array.from(
@@ -340,6 +348,9 @@ function AdminPage({ user, onLogout }) {
 
     try {
       if (editingMaSp) {
+        if (isStaff) {
+          return alert('Nhân viên chỉ được thêm sản phẩm mới, không được chỉnh sửa sản phẩm!');
+        }
         await API.put(`/api/sanpham/${editingMaSp}`, payload);
         alert('Cập nhật sản phẩm thành công!');
       } else {
@@ -355,6 +366,7 @@ function AdminPage({ user, onLogout }) {
   };
 
   const handleEdit = (item) => {
+    if (isStaff) return;
     setEditingMaSp(item.ma_sp);
     setEditingDisplayStt(item.displayStt);
     setMaSku(item.ma_sku || '');
@@ -375,6 +387,7 @@ function AdminPage({ user, onLogout }) {
   };
 
   const handleDelete = async (maSp) => {
+    if (isStaff) return;
     if (!window.confirm('Bạn có chắc muốn xóa sản phẩm này?')) return;
     try {
       await API.delete(`/api/sanpham/${maSp}`);
@@ -439,6 +452,10 @@ function AdminPage({ user, onLogout }) {
   );
 
   const handleOrderStatusChange = async (maDh, newStatus) => {
+    const currentOrder = orders.find((o) => Number(o.ma_dh) === Number(maDh));
+    if (isStaff && currentOrder && FINALIZED_ORDER_STATUSES.has(currentOrder.trang_thai_dh)) {
+      return alert('Đơn hàng đã hoàn thành hoặc đã hủy — nhân viên không thể chỉnh sửa!');
+    }
     setUpdatingOrderId(maDh);
     try {
       await API.put(`/api/donhang/${maDh}/status`, {
@@ -919,7 +936,7 @@ function AdminPage({ user, onLogout }) {
             {topDropdown === 'admin' && (
               <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, minWidth: '170px', backgroundColor: '#FFFDFC', border: '1px solid #DFC9C5', borderRadius: '10px', boxShadow: '0 8px 20px rgba(75,54,53,0.16)', padding: '6px', zIndex: 60, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                 <div style={{ padding: '7px 12px', fontSize: '12px', color: '#735754', borderBottom: '1px solid #F1E3E0' }}>
-                  Vai trò: <strong>Admin</strong>
+                  Vai trò: <strong>{currentRoleLabel}</strong>
                 </div>
                 {onLogout && (
                   <button type="button" onClick={onLogout} style={{ background: 'none', border: 'none', textAlign: 'left', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#A94442' }}>
@@ -983,10 +1000,12 @@ function AdminPage({ user, onLogout }) {
                 <span>Doanh thu</span>
               </button>
 
-              <button type="button" onClick={() => setActiveMenu('nguoidung')} style={subNavTabStyle('nguoidung')}>
-                <span>👤</span>
-                <span>Người dùng</span>
-              </button>
+              {!isStaff && (
+                <button type="button" onClick={() => setActiveMenu('nguoidung')} style={subNavTabStyle('nguoidung')}>
+                  <span>👤</span>
+                  <span>Người dùng</span>
+                </button>
+              )}
             </div>
 
             <img
@@ -1034,11 +1053,13 @@ function AdminPage({ user, onLogout }) {
                   <div style={{ fontSize: '12px', color: '#5E4B49', marginTop: '4px' }}>Tạm tính: {totalRevenue.toLocaleString('vi-VN')} đ</div>
                 </div>
 
-                <div onClick={() => setActiveMenu('nguoidung')} style={{ backgroundColor: '#E5CECC', padding: '20px 22px', borderRadius: '18px', cursor: 'pointer' }}>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#6E4543', marginBottom: '6px' }}>👤 Tài khoản người dùng</div>
-                  <div style={{ fontSize: '28px', fontWeight: '800', color: '#2B6CB0' }}>{users.length}</div>
-                  <div style={{ fontSize: '12px', color: '#5E4B49', marginTop: '4px' }}>Bấm để quản lý tài khoản →</div>
-                </div>
+                {!isStaff && (
+                  <div onClick={() => setActiveMenu('nguoidung')} style={{ backgroundColor: '#E5CECC', padding: '20px 22px', borderRadius: '18px', cursor: 'pointer' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#6E4543', marginBottom: '6px' }}>👤 Tài khoản người dùng</div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#2B6CB0' }}>{users.length}</div>
+                    <div style={{ fontSize: '12px', color: '#5E4B49', marginTop: '4px' }}>Bấm để quản lý tài khoản →</div>
+                  </div>
+                )}
               </div>
 
               <div style={{ backgroundColor: '#FFFDFB', border: '1px solid #DFC9C5', borderRadius: '18px', padding: '20px 24px' }}>
@@ -1159,14 +1180,16 @@ function AdminPage({ user, onLogout }) {
                           <th style={{ padding: '11px 14px', fontSize: '13px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.35)' }}>Danh mục</th>
                           <th style={{ padding: '11px 14px', fontSize: '13px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.35)' }}>Giá bán</th>
                           <th style={{ padding: '11px 14px', fontSize: '13px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.35)' }}>Trạng thái</th>
-                          <th style={{ padding: '11px 14px', fontSize: '13px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.35)' }}>Hành động</th>
+                          {!isStaff && (
+                            <th style={{ padding: '11px 14px', fontSize: '13px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.35)' }}>Hành động</th>
+                          )}
                         </tr>
                       </thead>
                       <tbody>
                         {loading ? (
-                          <tr><td colSpan="7" style={{ padding: '24px', textAlign: 'center', color: '#5E4B49' }}>Đang tải dữ liệu...</td></tr>
+                          <tr><td colSpan={isStaff ? 6 : 7} style={{ padding: '24px', textAlign: 'center', color: '#5E4B49' }}>Đang tải dữ liệu...</td></tr>
                         ) : filteredProducts.length === 0 ? (
-                          <tr><td colSpan="7" style={{ padding: '24px', textAlign: 'center', color: '#5E4B49' }}>Không có sản phẩm phù hợp.</td></tr>
+                          <tr><td colSpan={isStaff ? 6 : 7} style={{ padding: '24px', textAlign: 'center', color: '#5E4B49' }}>Không có sản phẩm phù hợp.</td></tr>
                         ) : (
                           filteredProducts.map((item) => {
                             const thumbs = [item.hinh_anh, item.hinh_anh_2, item.hinh_anh_3].filter(Boolean);
@@ -1196,12 +1219,14 @@ function AdminPage({ user, onLogout }) {
                                   {Number(item.gia_ban).toLocaleString('vi-VN')} đ
                                 </td>
                                 <td style={{ padding: '12px 14px' }}>{renderProductStatusBadge(item)}</td>
-                                <td style={{ padding: '12px 14px' }}>
-                                  <div style={{ display: 'flex', gap: '6px' }}>
-                                    <button type="button" onClick={() => handleEdit(item)} style={{ padding: '5px 10px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>Sửa</button>
-                                    <button type="button" onClick={() => handleDelete(item.ma_sp)} style={{ padding: '5px 10px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>Xóa</button>
-                                  </div>
-                                </td>
+                                {!isStaff && (
+                                  <td style={{ padding: '12px 14px' }}>
+                                    <div style={{ display: 'flex', gap: '6px' }}>
+                                      <button type="button" onClick={() => handleEdit(item)} style={{ padding: '5px 10px', backgroundColor: '#D49A42', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>Sửa</button>
+                                      <button type="button" onClick={() => handleDelete(item.ma_sp)} style={{ padding: '5px 10px', backgroundColor: '#C95B5B', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>Xóa</button>
+                                    </div>
+                                  </td>
+                                )}
                               </tr>
                             );
                           })
@@ -1321,6 +1346,8 @@ function AdminPage({ user, onLogout }) {
                           const isExpanded = Number(expandedOrderId) === Number(o.ma_dh);
                           const statusStyle = getOrderStatusStyle(o.trang_thai_dh);
                           const isPending = o.trang_thai_dh === 'ChoXacNhan';
+                          const isFinalizedOrder = FINALIZED_ORDER_STATUSES.has(o.trang_thai_dh);
+                          const isOrderLocked = isStaff && isFinalizedOrder;
                           const paidAmount =
                             o.trang_thai_dh === 'HoanThanh' || String(o.phuong_thuc_tt || '').toLowerCase() === 'chuyển khoản'
                               ? Number(o.tong_thanh_toan || 0)
@@ -1404,14 +1431,30 @@ function AdminPage({ user, onLogout }) {
                                             Trạng thái:{' '}
                                             <select
                                               value={o.trang_thai_dh}
-                                              disabled={updatingOrderId === o.ma_dh}
+                                              disabled={updatingOrderId === o.ma_dh || isOrderLocked}
                                               onChange={(e) => handleOrderStatusChange(o.ma_dh, e.target.value)}
-                                              style={{ backgroundColor: statusStyle.bg, color: statusStyle.color, border: `1px solid ${statusStyle.color}`, borderRadius: '6px', padding: '3px 8px', fontSize: '12px', fontWeight: '700' }}
+                                              title={isOrderLocked ? 'Đơn đã hoàn thành hoặc đã hủy — không thể chỉnh sửa' : undefined}
+                                              style={{
+                                                backgroundColor: statusStyle.bg,
+                                                color: statusStyle.color,
+                                                border: `1px solid ${statusStyle.color}`,
+                                                borderRadius: '6px',
+                                                padding: '3px 8px',
+                                                fontSize: '12px',
+                                                fontWeight: '700',
+                                                cursor: isOrderLocked ? 'not-allowed' : 'pointer',
+                                                opacity: isOrderLocked ? 0.85 : 1
+                                              }}
                                             >
                                               {ORDER_STATUS_OPTIONS.map((opt) => (
                                                 <option key={opt.value} value={opt.value} style={{ backgroundColor: '#fff', color: '#4B3635' }}>{opt.label}</option>
                                               ))}
                                             </select>
+                                            {isOrderLocked && (
+                                              <span style={{ marginLeft: '6px', fontSize: '11.5px', color: '#735754', fontWeight: '600' }}>
+                                                (Đã khóa)
+                                              </span>
+                                            )}
                                           </div>
                                           <div>SĐT nhận: <strong>{o.sdt_nhan}</strong></div>
 
@@ -1449,7 +1492,9 @@ function AdminPage({ user, onLogout }) {
                                             </>
                                           ) : (
                                             <span style={{ fontSize: '12px', color: '#735754', backgroundColor: '#F6ECEA', padding: '5px 12px', borderRadius: '999px', fontWeight: '600' }}>
-                                              Đơn đã xác nhận / xử lý — khóa chỉnh sửa
+                                              {isOrderLocked
+                                                ? 'Đơn đã hoàn thành / đã hủy — không thể chỉnh sửa'
+                                                : 'Đơn đã xác nhận / xử lý — khóa chỉnh sửa'}
                                             </span>
                                           )}
                                         </div>
@@ -1499,7 +1544,7 @@ function AdminPage({ user, onLogout }) {
           )}
 
           {/* ==================== 5. TAB NGƯỜI DÙNG GIỐNG HÌNH 1 ==================== */}
-          {activeMenu === 'nguoidung' && (
+          {!isStaff && activeMenu === 'nguoidung' && (
             <div className="admin-split-layout">
               {/* CỘT LỌC BÊN TRÁI GIỐNG HÌNH 1 */}
               <aside className="admin-filter-sidebar">

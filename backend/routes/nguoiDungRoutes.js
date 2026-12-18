@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/db');
 
 const PHONE_REGEX = /^0\d{9}$/;
+const ALLOWED_ROLE_NAMES = ['Admin', 'NVBanHang', 'KhachHang'];
 
 const isCustomerAccount = (maVaiTro, tenVaiTro) =>
   Number(maVaiTro) === 5 || String(tenVaiTro || '').trim().toLowerCase() === 'khachhang';
@@ -10,13 +11,16 @@ const isCustomerAccount = (maVaiTro, tenVaiTro) =>
 const resolveVaiTroId = async (maVaiTroInput, tenVaiTroInput) => {
   if (maVaiTroInput) {
     const [byId] = await db.query(
-      'SELECT ma_vaitro FROM VAITRO WHERE ma_vaitro = ? LIMIT 1',
+      'SELECT ma_vaitro, ten_vaitro FROM VAITRO WHERE ma_vaitro = ? LIMIT 1',
       [Number(maVaiTroInput)]
     );
-    if (byId.length > 0) return byId[0].ma_vaitro;
+    if (byId.length > 0 && ALLOWED_ROLE_NAMES.includes(byId[0].ten_vaitro)) {
+      return byId[0].ma_vaitro;
+    }
   }
 
   const cleanTen = String(tenVaiTroInput || 'KhachHang').trim();
+  if (!ALLOWED_ROLE_NAMES.includes(cleanTen)) return null;
   const [byName] = await db.query(
     'SELECT ma_vaitro FROM VAITRO WHERE ten_vaitro = ? LIMIT 1',
     [cleanTen]
@@ -27,7 +31,9 @@ const resolveVaiTroId = async (maVaiTroInput, tenVaiTroInput) => {
 // Lấy danh sách vai trò
 router.get('/vaitro', async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT * FROM VAITRO ORDER BY ma_vaitro ASC');
+    const [rows] = await db.query(
+      "SELECT * FROM VAITRO WHERE ten_vaitro IN ('Admin', 'NVBanHang', 'KhachHang') ORDER BY ma_vaitro ASC"
+    );
     res.json({ success: true, data: rows });
   } catch (error) {
     res.status(500).json({ success: false, message: error.sqlMessage || error.message });
@@ -44,6 +50,7 @@ router.get('/', async (req, res) => {
               nd.dien_thoai, nd.dia_chi, nd.trang_thai, nd.ngay_tao
        FROM NGUOIDUNG nd
        INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
+       WHERE vt.ten_vaitro IN ('Admin', 'NVBanHang', 'KhachHang')
        ORDER BY nd.ma_nd ASC`
     );
     res.json({ success: true, data: rows });

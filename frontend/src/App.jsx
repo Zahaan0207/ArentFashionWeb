@@ -55,7 +55,11 @@ function App() {
     );
   }
 
-  if (currentUser.role === 'admin') {
+  const isAdmin = currentUser.role === 'admin' || currentUser.roleName === 'Admin';
+  const isStaff =
+    currentUser.role === 'staff' || currentUser.roleName === 'NVBanHang';
+
+  if (isAdmin || isStaff) {
     return <AdminPage user={currentUser} onLogout={handleLogout} />;
   }
 

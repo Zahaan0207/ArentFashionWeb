@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/db');
 
 const PHONE_REGEX = /^0\d{9}$/;
+const STAFF_ROLE_NAMES = new Set(['NVBanHang']);
 
 // Đăng nhập (hỗ trợ nhập ten_dang_nhap hoặc email)
 router.post('/login', async (req, res) => {
@@ -41,7 +42,7 @@ router.post('/login', async (req, res) => {
         fullName: user.ho_ten,
         phone: user.dien_thoai || '',
         address: user.dia_chi || '',
-        role: user.ten_vaitro === 'Admin' ? 'admin' : 'user',
+        role: user.ten_vaitro === 'Admin' ? 'admin' : STAFF_ROLE_NAMES.has(user.ten_vaitro) ? 'staff' : 'user',
         roleName: user.ten_vaitro
       }
     });
@@ -189,7 +190,7 @@ router.put('/profile', async (req, res) => {
         fullName: updated.ho_ten,
         phone: updated.dien_thoai || '',
         address: updated.dia_chi || '',
-        role: updated.ten_vaitro === 'Admin' ? 'admin' : 'user',
+        role: updated.ten_vaitro === 'Admin' ? 'admin' : STAFF_ROLE_NAMES.has(updated.ten_vaitro) ? 'staff' : 'user',
         roleName: updated.ten_vaitro
       }
     });
