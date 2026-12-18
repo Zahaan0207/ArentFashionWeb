@@ -15,6 +15,15 @@ import catClutchImg from '../../Pictures/ví cầm tay.png';
 import catShoesImg from '../../Pictures/giày danh mục.png';
 import catFanImg from '../../Pictures/quạt danh mục.png';
 import { CategoryPageView } from './categories';
+import {
+  VIETNAM_BANKS,
+  VIETNAM_CITIES,
+  WARDS_BY_CITY,
+  COMMON_WARDS,
+  STREETS_BY_CITY,
+  COMMON_STREETS,
+  normalizeSearchText
+} from '../data/vietnamOptions';
 
 const DRESS_CATEGORIES = ['Tất cả', 'Trang phục'];
 const ACCESSORY_CATEGORIES = ['Vương miện', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
@@ -26,44 +35,19 @@ const PHONE_REGEX = /^0\d{9}$/;
 const MIN_REDEEM_POINTS = 1000;
 const LOYALTY_NOTE_REGEX = /\[Dùng\s+(\d+)\s+điểm tín nhiệm:/i;
 
-const VIETNAM_BANKS = [
-  { code: 'VCB', name: 'Vietcombank', fullName: 'Ngân hàng TMCP Ngoại thương Việt Nam' },
-  { code: 'TCB', name: 'Techcombank', fullName: 'Ngân hàng TMCP Kỹ thương Việt Nam' },
-  { code: 'MB', name: 'MB Bank', fullName: 'Ngân hàng TMCP Quân đội' },
-  { code: 'BIDV', name: 'BIDV', fullName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam' },
-  { code: 'CTG', name: 'VietinBank', fullName: 'Ngân hàng TMCP Công thương Việt Nam' },
-  { code: 'ACB', name: 'ACB', fullName: 'Ngân hàng TMCP Á Châu' },
-  { code: 'AGR', name: 'Agribank', fullName: 'Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam' },
-  { code: 'VPB', name: 'VPBank', fullName: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
-  { code: 'TPB', name: 'TPBank', fullName: 'Ngân hàng TMCP Tiên Phong' },
-  { code: 'STB', name: 'Sacombank', fullName: 'Ngân hàng TMCP Sài Gòn Thương Tín' },
-  { code: 'VIB', name: 'VIB', fullName: 'Ngân hàng TMCP Quốc tế Việt Nam' },
-  { code: 'HDB', name: 'HDBank', fullName: 'Ngân hàng TMCP Phát triển TP.HCM' },
-  { code: 'SHB', name: 'SHB', fullName: 'Ngân hàng TMCP Sài Gòn - Hà Nội' },
-  { code: 'MSB', name: 'MSB', fullName: 'Ngân hàng TMCP Hàng Hải Việt Nam' },
-  { code: 'OCB', name: 'OCB', fullName: 'Ngân hàng TMCP Phương Đông' },
-  { code: 'SEAB', name: 'SeABank', fullName: 'Ngân hàng TMCP Đông Nam Á' },
-  { code: 'LPB', name: 'LPBank', fullName: 'Ngân hàng TMCP Lộc Phát Việt Nam' },
-  { code: 'EIB', name: 'Eximbank', fullName: 'Ngân hàng TMCP Xuất Nhập khẩu Việt Nam' },
-  { code: 'NAB', name: 'Nam A Bank', fullName: 'Ngân hàng TMCP Nam Á' },
-  { code: 'ABB', name: 'ABBANK', fullName: 'Ngân hàng TMCP An Bình' },
-  { code: 'BAB', name: 'Bac A Bank', fullName: 'Ngân hàng TMCP Bắc Á' },
-  { code: 'SCB', name: 'SCB', fullName: 'Ngân hàng TMCP Sài Gòn' },
-  { code: 'SHBVN', name: 'Shinhan Bank', fullName: 'Ngân hàng TNHH MTV Shinhan Việt Nam' },
-  { code: 'WVN', name: 'Woori Bank', fullName: 'Ngân hàng TNHH MTV Woori Việt Nam' },
-  { code: 'CAKE', name: 'Cake by VPBank', fullName: 'Ngân hàng số Cake by VPBank' },
-  { code: 'TIMO', name: 'Timo', fullName: 'Ngân hàng số Timo by BVBank' },
-  { code: 'MOMO', name: 'Ví MoMo', fullName: 'Ví điện tử MoMo' }
-];
-
-const normalizeBankSearchText = (text) =>
-  String(text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim();
+const detectCityFromAddress = (rawAddress) => {
+  const norm = normalizeSearchText(rawAddress);
+  if (!norm) return '';
+  const matched = VIETNAM_CITIES.find(
+    (c) =>
+      norm.includes(normalizeSearchText(c.name)) ||
+      c.aliases.split(',').some((alias) => {
+        const cleanAlias = alias.trim();
+        return cleanAlias.length >= 3 && norm.includes(cleanAlias);
+      })
+  );
+  return matched ? matched.name : '';
+};
 
 const parseSpentPointsFromNote = (note) => {
   const match = String(note || '').match(LOYALTY_NOTE_REGEX);
@@ -155,7 +139,11 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState(user?.fullName || user?.username || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
-  const [shippingAddress, setShippingAddress] = useState(user?.address || '');
+  const [addrCity, setAddrCity] = useState(() => detectCityFromAddress(user?.address));
+  const [addrWard, setAddrWard] = useState('');
+  const [addrStreet, setAddrStreet] = useState('');
+  const [addrHouseNo, setAddrHouseNo] = useState('');
+  const [activeAddrSuggest, setActiveAddrSuggest] = useState(null); // 'city' | 'ward' | 'street' | null
   const [orderNote, setOrderNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [useLoyaltyDiscount, setUseLoyaltyDiscount] = useState(false);
@@ -597,9 +585,22 @@ function UserShop({ user, onLogout, onUserUpdate }) {
     );
   };
 
+  const composedShippingAddress = [
+    addrHouseNo.trim(),
+    addrStreet.trim(),
+    addrWard.trim(),
+    addrCity.trim()
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   const validateOrderForm = () => {
-    if (!customerName.trim() || !customerPhone.trim() || !shippingAddress.trim()) {
-      alert('Vui lòng nhập đầy đủ Họ tên, Số điện thoại và Địa chỉ giao hàng!');
+    if (!customerName.trim() || !customerPhone.trim()) {
+      alert('Vui lòng nhập đầy đủ Họ và tên người nhận và Số điện thoại!');
+      return false;
+    }
+    if (!addrCity.trim() || !addrWard.trim() || !addrStreet.trim() || !addrHouseNo.trim()) {
+      alert('Vui lòng nhập đầy đủ Tỉnh/Thành phố, Phường/Xã, Đường và Số nhà!');
       return false;
     }
     if (!PHONE_REGEX.test(customerPhone.trim())) {
@@ -628,7 +629,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         userEmail: user?.username,
         nguoi_nhan: customerName.trim(),
         sdt_nhan: customerPhone.trim(),
-        dia_chi_giao: shippingAddress.trim(),
+        dia_chi_giao: composedShippingAddress,
         phuong_thuc_tt: paymentMethod,
         phi_van_chuyen: 0,
         ghi_chu: noteWithSize || null,
@@ -653,7 +654,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
           paymentMethod,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
-          shippingAddress: shippingAddress.trim()
+          shippingAddress: composedShippingAddress
         });
         setShowBuyNowModal(false);
         setQuantity(1);
@@ -687,7 +688,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         userEmail: user?.username,
         nguoi_nhan: customerName.trim(),
         sdt_nhan: customerPhone.trim(),
-        dia_chi_giao: shippingAddress.trim(),
+        dia_chi_giao: composedShippingAddress,
         phuong_thuc_tt: paymentMethod,
         phi_van_chuyen: 0,
         ghi_chu: fullNote,
@@ -709,7 +710,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
           paymentMethod,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
-          shippingAddress: shippingAddress.trim()
+          shippingAddress: composedShippingAddress
         });
         setCartItems([]);
         setShowCartModal(false);
@@ -746,7 +747,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
             cursor: 'pointer'
           }}
         >
-          💵 Thanh toán COD
+          Thanh toán COD
         </button>
 
         <button
@@ -763,7 +764,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
             cursor: 'pointer'
           }}
         >
-          🏦 Chuyển khoản QR
+          Chuyển khoản QR
         </button>
       </div>
 
@@ -857,15 +858,195 @@ function UserShop({ user, onLogout, onUserUpdate }) {
     useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, totalCartAmount) : 0;
   const cartFinalTotal = Math.max(0, totalCartAmount - cartDiscount);
 
-  const normalizedBankQuery = normalizeBankSearchText(refundBankName);
+  const normalizedBankQuery = normalizeSearchText(refundBankName);
   const bankSuggestions = normalizedBankQuery
     ? VIETNAM_BANKS.filter(
         (b) =>
-          normalizeBankSearchText(b.name).includes(normalizedBankQuery) ||
-          normalizeBankSearchText(b.code).includes(normalizedBankQuery) ||
-          normalizeBankSearchText(b.fullName).includes(normalizedBankQuery)
+          normalizeSearchText(b.name).includes(normalizedBankQuery) ||
+          normalizeSearchText(b.code).includes(normalizedBankQuery) ||
+          normalizeSearchText(b.fullName).includes(normalizedBankQuery)
       ).slice(0, 7)
     : [];
+
+  const normCityInput = normalizeSearchText(addrCity);
+  const matchedCityKey =
+    Object.keys(WARDS_BY_CITY).find(
+      (k) => normCityInput && (normCityInput.includes(k) || k.includes(normCityInput))
+    ) || '';
+
+  const citySuggestions = (normCityInput
+    ? VIETNAM_CITIES.filter(
+        (c) =>
+          normalizeSearchText(c.name).includes(normCityInput) ||
+          normalizeSearchText(c.aliases).includes(normCityInput)
+      )
+    : VIETNAM_CITIES
+  )
+    .slice(0, 8)
+    .map((c) => c.name);
+
+  const wardPool = matchedCityKey
+    ? WARDS_BY_CITY[matchedCityKey]
+    : Array.from(new Set([...Object.values(WARDS_BY_CITY).flat(), ...COMMON_WARDS]));
+  const normWardInput = normalizeSearchText(addrWard);
+  const wardSuggestions = (normWardInput
+    ? wardPool.filter((w) => normalizeSearchText(w).includes(normWardInput))
+    : wardPool
+  ).slice(0, 8);
+
+  const streetPool =
+    matchedCityKey && STREETS_BY_CITY[matchedCityKey]
+      ? STREETS_BY_CITY[matchedCityKey]
+      : Array.from(new Set([...Object.values(STREETS_BY_CITY).flat(), ...COMMON_STREETS]));
+  const normStreetInput = normalizeSearchText(addrStreet);
+  const streetSuggestions = (normStreetInput
+    ? streetPool.filter((s) => normalizeSearchText(s).includes(normStreetInput))
+    : streetPool
+  ).slice(0, 8);
+
+  const renderAddressSuggestMenu = (items, onPick) => (
+    <div
+      style={{
+        position: 'absolute',
+        top: 'calc(100% + 4px)',
+        left: 0,
+        right: 0,
+        backgroundColor: '#FFFDFC',
+        border: '1.5px solid #DFC9C5',
+        borderRadius: '10px',
+        boxShadow: '0 8px 20px rgba(75, 54, 53, 0.16)',
+        maxHeight: '180px',
+        overflowY: 'auto',
+        zIndex: 25,
+        padding: '4px'
+      }}
+    >
+      {items.map((label) => (
+        <button
+          key={label}
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onPick(label);
+            setActiveAddrSuggest(null);
+          }}
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            background: 'none',
+            border: 'none',
+            borderRadius: '6px',
+            padding: '7px 10px',
+            fontSize: '13px',
+            fontWeight: '600',
+            color: '#4B3635',
+            cursor: 'pointer'
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderShippingAddressFields = () => {
+    const fieldStyle = {
+      width: '100%',
+      padding: '9px 11px',
+      border: '1px solid #DFC9C5',
+      borderRadius: '8px',
+      fontSize: '13.5px',
+      boxSizing: 'border-box'
+    };
+    const subLabelStyle = {
+      display: 'block',
+      marginBottom: '4px',
+      fontSize: '12px',
+      fontWeight: '700',
+      color: '#735754'
+    };
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#634846' }}>
+          Địa chỉ giao hàng *
+        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <div style={{ position: 'relative' }}>
+            <label style={subLabelStyle}>Tỉnh/Thành phố *</label>
+            <input
+              type="text"
+              autoComplete="off"
+              value={addrCity}
+              onFocus={() => setActiveAddrSuggest('city')}
+              onBlur={() => setActiveAddrSuggest((cur) => (cur === 'city' ? null : cur))}
+              onChange={(e) => {
+                setAddrCity(e.target.value);
+                setActiveAddrSuggest('city');
+              }}
+              placeholder="VD: TP. Hồ Chí Minh..."
+              style={fieldStyle}
+            />
+            {activeAddrSuggest === 'city' &&
+              citySuggestions.length > 0 &&
+              renderAddressSuggestMenu(citySuggestions, (val) => setAddrCity(val))}
+          </div>
+
+          <div style={{ position: 'relative' }}>
+            <label style={subLabelStyle}>Phường/Xã *</label>
+            <input
+              type="text"
+              autoComplete="off"
+              value={addrWard}
+              onFocus={() => setActiveAddrSuggest('ward')}
+              onBlur={() => setActiveAddrSuggest((cur) => (cur === 'ward' ? null : cur))}
+              onChange={(e) => {
+                setAddrWard(e.target.value);
+                setActiveAddrSuggest('ward');
+              }}
+              placeholder="VD: Phường Chánh Hưng..."
+              style={fieldStyle}
+            />
+            {activeAddrSuggest === 'ward' &&
+              wardSuggestions.length > 0 &&
+              renderAddressSuggestMenu(wardSuggestions, (val) => setAddrWard(val))}
+          </div>
+
+          <div style={{ position: 'relative' }}>
+            <label style={subLabelStyle}>Đường *</label>
+            <input
+              type="text"
+              autoComplete="off"
+              value={addrStreet}
+              onFocus={() => setActiveAddrSuggest('street')}
+              onBlur={() => setActiveAddrSuggest((cur) => (cur === 'street' ? null : cur))}
+              onChange={(e) => {
+                setAddrStreet(e.target.value);
+                setActiveAddrSuggest('street');
+              }}
+              placeholder="VD: Đường Phạm Thế Hiển..."
+              style={fieldStyle}
+            />
+            {activeAddrSuggest === 'street' &&
+              streetSuggestions.length > 0 &&
+              renderAddressSuggestMenu(streetSuggestions, (val) => setAddrStreet(val))}
+          </div>
+
+          <div>
+            <label style={subLabelStyle}>Số nhà *</label>
+            <input
+              type="text"
+              autoComplete="off"
+              value={addrHouseNo}
+              onChange={(e) => setAddrHouseNo(e.target.value)}
+              placeholder="Tự nhập (VD: 123/4)"
+              style={fieldStyle}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const buyNowTransferContent = `Arent ${selectedProduct?.ma_sku || ''} ${customerPhone || customerName || ''}`.trim();
   const cartTransferContent = `Arent GioHang ${customerPhone || customerName || ''}`.trim();
@@ -885,8 +1066,18 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#733A3E' }}>
-            ✨ Mã giảm giá Điểm tín nhiệm
+          <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#733A3E', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <img
+              src={logoImg}
+              alt=""
+              style={{
+                width: '24px',
+                height: 'auto',
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 1px 2px rgba(95, 55, 55, 0.55))'
+              }}
+            />
+            <span>Mã giảm giá</span>
           </span>
           <span style={{ fontSize: '12px', fontWeight: '700', color: '#9E5860' }}>
             Hiện có: {availableLoyaltyPoints.toLocaleString('vi-VN')} điểm ({formatPointsAsDiscountLabel(availableLoyaltyPoints)})
@@ -913,7 +1104,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 onChange={(e) => setUseLoyaltyDiscount(e.target.checked)}
                 style={{ width: '16px', height: '16px', accentColor: '#AF8383', cursor: 'pointer' }}
               />
-              <span>Áp dụng điểm tín nhiệm cho đơn này</span>
+              <span>Áp dụng mã giảm giá cho đơn này</span>
             </span>
             <strong style={{ color: '#2F855A' }}>-{potentialDiscount.toLocaleString('vi-VN')} đ</strong>
           </label>
@@ -2113,10 +2304,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="090..." maxLength={10} inputMode="numeric" style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
-              <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Địa chỉ giao hàng *</label>
-                <input type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP..." style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
-              </div>
+              {renderShippingAddressFields()}
 
               <div>
                 <label style={{ display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Ghi chú (tùy chọn)</label>
@@ -2130,7 +2318,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                 {buyNowDiscount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
-                    <span>Giảm giá điểm tín nhiệm:</span>
+                    <span>Giảm giá:</span>
                     <span>-{buyNowDiscount.toLocaleString('vi-VN')} VND</span>
                   </div>
                 )}
@@ -2189,7 +2377,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
 
                 <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Họ và tên người nhận *" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Số điện thoại *" maxLength={10} inputMode="numeric" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
-                <input type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} placeholder="Địa chỉ giao hàng *" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
+                {renderShippingAddressFields()}
                 <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Ghi chú đơn hàng (tùy chọn)" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
 
                 {renderLoyaltyDiscountBox(totalCartAmount)}
@@ -2199,7 +2387,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
                   {cartDiscount > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
-                      <span>Giảm giá điểm tín nhiệm:</span>
+                      <span>Giảm giá:</span>
                       <span>-{cartDiscount.toLocaleString('vi-VN')} VND</span>
                     </div>
                   )}
@@ -2248,7 +2436,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
             <div style={{ backgroundColor: '#FFF6F4', border: '1px solid #E6D5D2', borderRadius: '12px', padding: '14px 16px', textAlign: 'left', fontSize: '13.5px', color: '#4B3635', lineHeight: 1.65, marginBottom: '20px' }}>
               <div><strong>Sản phẩm:</strong> {orderNotice.summary}</div>
               {Number(orderNotice.discount) > 0 && (
-                <div><strong>Giảm điểm tín nhiệm:</strong> <strong style={{ color: '#2F855A' }}>-{Number(orderNotice.discount).toLocaleString('vi-VN')} VND</strong></div>
+                <div><strong>Giảm giá:</strong> <strong style={{ color: '#2F855A' }}>-{Number(orderNotice.discount).toLocaleString('vi-VN')} VND</strong></div>
               )}
               <div><strong>Tổng tiền:</strong> <strong style={{ color: '#DB5898' }}>{Number(orderNotice.total).toLocaleString('vi-VN')} VND</strong></div>
               <div><strong>Thanh toán:</strong> {orderNotice.paymentMethod}</div>
