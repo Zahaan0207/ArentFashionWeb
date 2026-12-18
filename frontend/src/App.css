@@ -171,6 +171,34 @@
   white-space: nowrap;
 }
 
+/* --- ADMIN DASHBOARD FIGMA LAYOUT --- */
+.admin-split-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.admin-filter-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background-color: #E5CECC;
+  border-radius: 20px;
+  padding: 18px 14px 22px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .admin-split-layout {
+    flex-direction: column;
+  }
+
+  .admin-filter-sidebar {
+    width: 100%;
+  }
+}
+
 /* Responsive cho màn hình vừa & nhỏ */
 @media (max-width: 1100px) {
   .arent-hero-layout {
