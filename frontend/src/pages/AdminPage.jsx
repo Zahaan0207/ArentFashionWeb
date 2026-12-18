@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, Fragment } from 'react';
 import API from '../api/axios';
 import logoImg from '../../Pictures/logo.png';
+import butterflyRightImg from '../assets/figma/butterfly-right.png';
 
 const STATUS_OPTIONS = [
   { value: 1, label: 'Đang bán' },
@@ -803,63 +804,34 @@ function AdminPage({ user, onLogout }) {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap', fontSize: '14px', fontWeight: '700', color: '#1F1817' }}>
-          <button
-            type="button"
-            onClick={() => setActiveMenu('dashboard')}
-            style={{ background: 'none', border: 'none', fontSize: '14px', fontWeight: '700', color: '#1F1817', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-          >
-            <span>🖌</span>
-            <span>Chủ đề</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => alert('Arent Fashion Admin • Liên hệ kỹ thuật khi cần hỗ trợ quản trị dữ liệu.')}
-            style={{ background: 'none', border: 'none', fontSize: '14px', fontWeight: '700', color: '#1F1817', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-          >
-            <span>ⓘ</span>
-            <span>Hỗ trợ</span>
-          </button>
-
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            Chi nhánh TRUNG TÂM <span style={{ fontSize: '11px' }}>▼</span>
-          </span>
-
-          {/* Dropdown Thiết lập */}
-          <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setTopDropdown(topDropdown === 'settings' ? null : 'settings')}
-              style={{ background: 'none', border: 'none', fontSize: '14px', fontWeight: '700', color: '#1F1817', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-            >
-              <span>Thiết lập</span>
-              <span style={{ fontSize: '11px' }}>▼</span>
-            </button>
-            {topDropdown === 'settings' && (
-              <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, minWidth: '190px', backgroundColor: '#FFFDFC', border: '1px solid #DFC9C5', borderRadius: '10px', boxShadow: '0 8px 20px rgba(75,54,53,0.16)', padding: '6px', zIndex: 60, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <button type="button" onClick={() => { setActiveMenu('nguoidung'); setTopDropdown(null); }} style={{ background: activeMenu === 'nguoidung' ? '#F6EAE8' : 'none', border: 'none', textAlign: 'left', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#4B3635' }}>
-                  Quản lý người dùng
-                </button>
-                <button type="button" onClick={() => { setActiveMenu('sanpham'); setTopDropdown(null); }} style={{ background: activeMenu === 'sanpham' ? '#F6EAE8' : 'none', border: 'none', textAlign: 'left', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#4B3635' }}>
-                  Quản lý hàng hóa
-                </button>
-                <button type="button" onClick={() => { setActiveMenu('donhang'); setTopDropdown(null); }} style={{ background: activeMenu === 'donhang' ? '#F6EAE8' : 'none', border: 'none', textAlign: 'left', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#4B3635' }}>
-                  Quản lý giao dịch
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Dropdown Admin + Đăng xuất */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '14px', fontWeight: '700', color: '#1F1817' }}>
+          {/* Dropdown Admin (icon người + đăng xuất) */}
           <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => setTopDropdown(topDropdown === 'admin' ? null : 'admin')}
-              style={{ background: 'none', border: 'none', fontSize: '14px', fontWeight: '700', color: '#1F1817', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              title={user?.username || 'admin'}
+              style={{
+                backgroundColor: '#AF8383',
+                border: 'none',
+                borderRadius: '999px',
+                padding: '6px 14px 6px 11px',
+                fontSize: '14px',
+                fontWeight: '700',
+                color: '#1F1817',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                boxShadow: '0 2px 8px rgba(125, 68, 65, 0.16)'
+              }}
             >
-              <span>{user?.username || 'Admin'}</span>
-              <span style={{ fontSize: '11px' }}>▼</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F1817" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>{user?.username || 'admin'}</span>
+              <span style={{ fontSize: '10px' }}>▼</span>
             </button>
             {topDropdown === 'admin' && (
               <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, minWidth: '170px', backgroundColor: '#FFFDFC', border: '1px solid #DFC9C5', borderRadius: '10px', boxShadow: '0 8px 20px rgba(75,54,53,0.16)', padding: '6px', zIndex: 60, display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -947,11 +919,16 @@ function AdminPage({ user, onLogout }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '8px 4px'
+                padding: '6px 4px'
               }}
             >
               <span>🛒</span>
               <span>Bán hàng</span>
+              <img
+                src={butterflyRightImg}
+                alt=""
+                style={{ width: '28px', height: '26px', objectFit: 'contain', pointerEvents: 'none' }}
+              />
             </button>
           </nav>
 
