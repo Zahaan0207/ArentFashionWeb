@@ -30,7 +30,9 @@ const ORDER_STATUS_OPTIONS = [
 
 const PAYMENT_METHODS = ['COD', 'Chuyển khoản', 'Ví MoMo'];
 
-const DEFAULT_CATEGORIES = ['Cài tóc', 'Dây chuyền', 'Bông tai', 'Giày'];
+const DEFAULT_CATEGORIES = ['Vương miện', 'Trang phục', 'Trang sức', 'Cài tóc', 'Ví cầm tay', 'Giày', 'Phụ kiện'];
+const EXCLUDED_CATEGORIES = new Set(['dây chuyền', 'bông tai']);
+const formatOrderCode = (seq) => `AR${String(seq).padStart(8, '0')}`;
 const MAX_IMAGE_SIZE_BYTES = 1.5 * 1024 * 1024;
 const PHONE_REGEX = /^0\d{9}$/;
 
@@ -166,8 +168,13 @@ function AdminPage({ user, onLogout }) {
     try {
       const res = await API.get('/api/donhang');
       if (res.data.success) {
-        const sortedOrders = [...res.data.data].sort((a, b) => Number(b.ma_dh) - Number(a.ma_dh));
-        setOrders(sortedOrders);
+        const ascOrders = [...res.data.data]
+          .sort((a, b) => Number(a.ma_dh) - Number(b.ma_dh))
+          .map((order, idx) => ({
+            ...order,
+            displayOrderCode: formatOrderCode(idx + 1)
+          }));
+        setOrders(ascOrders.reverse());
       }
     } catch (err) {
       alert('Lỗi tải danh sách đơn hàng: ' + (err.response?.data?.message || err.message));
@@ -204,7 +211,7 @@ function AdminPage({ user, onLogout }) {
       ...categories.map((c) => c.ten_dm).filter(Boolean),
       ...products.map((item) => item.ten_danh_muc).filter(Boolean)
     ])
-  );
+  ).filter((dm) => !EXCLUDED_CATEGORIES.has(dm.trim().toLowerCase()));
 
   const productsWithOrder = products.map((item, idx) => ({
     ...item,
@@ -346,7 +353,8 @@ function AdminPage({ user, onLogout }) {
     setEditingDisplayStt(item.displayStt);
     setMaSku(item.ma_sku || '');
     setTenSp(item.ten_sp || '');
-    setTenDanhMuc(item.ten_danh_muc || DEFAULT_CATEGORIES[0]);
+    const rawCategory = item.ten_danh_muc || DEFAULT_CATEGORIES[0];
+    setTenDanhMuc(EXCLUDED_CATEGORIES.has(rawCategory.trim().toLowerCase()) ? 'Trang sức' : rawCategory);
     setSoLuongTon(item.so_luong_ton ?? 0);
     setGiaBan(item.gia_ban ?? '');
     setHinhAnh(item.hinh_anh || '');
@@ -380,7 +388,10 @@ function AdminPage({ user, onLogout }) {
 
   const filteredOrders = orders.filter((o) => {
     const idKw = orderIdSearch.trim().toLowerCase();
-    const matchId = !idKw || String(o.ma_dh).includes(idKw) || `dh${String(o.ma_dh).padStart(4, '0')}`.includes(idKw);
+    const matchId =
+      !idKw ||
+      String(o.ma_dh).includes(idKw) ||
+      (o.displayOrderCode || formatOrderCode(o.ma_dh)).toLowerCase().includes(idKw);
 
     const prodKw = orderProductSearch.trim().toLowerCase();
     const matchProd =
@@ -489,12 +500,13 @@ function AdminPage({ user, onLogout }) {
     if (order.trang_thai_dh !== 'ChoXacNhan') {
       return alert('Chỉ được xóa đơn hàng đang ở trạng thái "Chờ xác nhận"!');
     }
-    if (!window.confirm(`Bạn có chắc muốn xóa đơn hàng #${order.ma_dh} của "${order.nguoi_nhan}"?`)) {
+    const orderLabel = order.displayOrderCode || formatOrderCode(order.ma_dh);
+    if (!window.confirm(`Bạn có chắc muốn xóa đơn hàng ${orderLabel} của "${order.nguoi_nhan}"?`)) {
       return;
     }
     try {
       await API.delete(`/api/donhang/${order.ma_dh}`);
-      alert(`Đã xóa đơn hàng #${order.ma_dh}!`);
+      alert(`Đã xóa đơn hàng ${orderLabel}!`);
       if (Number(expandedOrderId) === Number(order.ma_dh)) setExpandedOrderId(null);
       await Promise.all([fetchOrders(), fetchProducts()]);
     } catch (err) {
@@ -735,9 +747,24 @@ function AdminPage({ user, onLogout }) {
   const renderProductStatusBadge = (item) => {
     const qty = Number(item.so_luong_ton ?? 0);
     const isStopped = Number(item.trang_thai) === 0;
-    if (isStopped) return <span style={{ color: '#636363', fontWeight: '700', fontSize: '12.5px' }}>Ngừng bán ({qty})</span>;
-    if (qty <= 0) return <span style={{ color: '#C53030', fontWeight: '700', fontSize: '12.5px' }}>Hết hàng (0)</span>;
-    return <span style={{ color: '#2F855A', fontWeight: '700', fontSize: '12.5px' }}>Đang bán ({qty})</span>;
+    const baseStyle = {
+      display: 'inline-block',
+      whiteSpace: 'nowrap',
+      fontWeight: '700',
+      fontSize: '12.5px',
+      padding: '4px 10px',
+      borderRadius: '999px'
+    };
+    if (isStopped) {
+      return <span style={{ ...baseStyle, color: '#636363', backgroundColor: '#EDF2F7' }}>Ngừng bán ({qty})</span>;
+    }
+    if (qty <= 0) {
+      return <span style={{ ...baseStyle, color: '#C53030', backgroundColor: '#FED7D7' }}>Hết hàng (0)</span>;
+    }
+    if (qty <= 5) {
+      return <span style={{ ...baseStyle, color: '#9A6700', backgroundColor: '#FEF08A' }}>Đang bán ({qty})</span>;
+    }
+    return <span style={{ ...baseStyle, color: '#2F855A', backgroundColor: '#E6FFFA' }}>Đang bán ({qty})</span>;
   };
 
   return (
@@ -975,7 +1002,7 @@ function AdminPage({ user, onLogout }) {
                       style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 4px', borderBottom: '1px solid #F3E5E3', cursor: 'pointer', gap: '12px', flexWrap: 'wrap' }}
                     >
                       <div>
-                        <strong>DH{String(o.ma_dh).padStart(6, '0')}</strong> — {o.nguoi_nhan} ({o.sdt_nhan})
+                        <strong>{o.displayOrderCode || formatOrderCode(o.ma_dh)}</strong> — {o.nguoi_nhan} ({o.sdt_nhan})
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                         <strong style={{ color: '#C84B82' }}>{Number(o.tong_thanh_toan).toLocaleString('vi-VN')} đ</strong>
@@ -1262,8 +1289,8 @@ function AdminPage({ user, onLogout }) {
                                   cursor: 'pointer'
                                 }}
                               >
-                                <td style={{ padding: '11px 14px', fontSize: '13.5px', fontWeight: '700' }}>
-                                  DH{String(o.ma_dh).padStart(6, '0')}
+                                <td style={{ padding: '11px 14px', fontSize: '13.5px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                                  {o.displayOrderCode || formatOrderCode(o.ma_dh)}
                                 </td>
                                 <td style={{ padding: '11px 14px', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' }}>
                                   {formatDateTime(o.ngay_dat)}
@@ -1322,7 +1349,7 @@ function AdminPage({ user, onLogout }) {
                                     {orderDetailTab === 'info' ? (
                                       <div style={{ padding: '14px 18px', fontSize: '13px' }}>
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px 18px', borderBottom: '1px solid #E5E5E5', paddingBottom: '12px' }}>
-                                          <div>Mã đặt hàng: <strong>DH{String(o.ma_dh).padStart(6, '0')}</strong></div>
+                                          <div>Mã đặt hàng: <strong>{o.displayOrderCode || formatOrderCode(o.ma_dh)}</strong></div>
                                           <div>
                                             Trạng thái:{' '}
                                             <select
@@ -1711,7 +1738,7 @@ function AdminPage({ user, onLogout }) {
         <div onClick={() => setEditingOrder(null)} style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(59, 40, 39, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 96 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ backgroundColor: '#FFFDFC', borderRadius: '16px', border: '2px solid #9E7777', width: '100%', maxWidth: '480px', padding: '24px 28px', boxShadow: '0 14px 36px rgba(0, 0, 0, 0.25)' }}>
             <h3 style={{ margin: '0 0 6px 0', color: '#7D4441', fontSize: '20px', fontFamily: "'Playfair Display', Georgia, serif" }}>
-              Sửa phiếu đặt hàng DH{String(editingOrder.ma_dh).padStart(6, '0')}
+              Sửa phiếu đặt hàng {editingOrder.displayOrderCode || formatOrderCode(editingOrder.ma_dh)}
             </h3>
             <p style={{ margin: '0 0 18px 0', fontSize: '13px', color: '#735754' }}>
               Chỉ áp dụng cho đơn đang ở trạng thái <strong>Chờ xác nhận</strong>.
