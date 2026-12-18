@@ -135,6 +135,7 @@ function AdminPage({ user, onLogout }) {
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
   const [editingUserOrder, setEditingUserOrder] = useState(null);
+  const [editingIsCustomer, setEditingIsCustomer] = useState(false);
   const [hoTen, setHoTen] = useState('');
   const [tenDangNhapUser, setTenDangNhapUser] = useState('');
   const [emailUser, setEmailUser] = useState('');
@@ -554,6 +555,7 @@ function AdminPage({ user, onLogout }) {
   const resetUserForm = () => {
     setEditingUserId(null);
     setEditingUserOrder(null);
+    setEditingIsCustomer(false);
     setHoTen('');
     setTenDangNhapUser('');
     setEmailUser('');
@@ -576,6 +578,21 @@ function AdminPage({ user, onLogout }) {
 
   const handleUserSubmit = async (e) => {
     e.preventDefault();
+    if (editingUserId && editingIsCustomer) {
+      try {
+        await API.put(`/api/nguoidung/${editingUserId}`, {
+          trang_thai: Number(trangThaiUser)
+        });
+        alert('Cập nhật trạng thái khách hàng thành công!');
+        resetUserForm();
+        setShowUserModal(false);
+        fetchUsers();
+      } catch (err) {
+        alert('Lỗi: ' + (err.response?.data?.message || err.message));
+      }
+      return;
+    }
+
     const cleanName = formatTitleCase(hoTen);
     const cleanUsername = tenDangNhapUser.trim();
     const cleanEmail = emailUser.trim();
@@ -617,13 +634,18 @@ function AdminPage({ user, onLogout }) {
     }
   };
 
+  const isCustomerRole = (u) =>
+    Number(u?.ma_vaitro) === 5 || String(u?.ten_vaitro || '').trim().toLowerCase() === 'khachhang';
+
   const handleEditUser = (u) => {
+    const targetIsCustomer = isCustomerRole(u);
     setEditingUserId(u.ma_nd);
     setEditingUserOrder(u.displayOrder);
+    setEditingIsCustomer(targetIsCustomer);
     setHoTen(u.ho_ten || '');
     setTenDangNhapUser(u.ten_dang_nhap || '');
     setEmailUser(u.email || '');
-    setMatKhauUser(u.mat_khau || '');
+    setMatKhauUser(targetIsCustomer ? '' : (u.mat_khau || ''));
     setShowPassword(false);
     setDienThoaiUser(u.dien_thoai || '');
     setDiaChiUser(u.dia_chi || '');
@@ -738,6 +760,10 @@ function AdminPage({ user, onLogout }) {
     fontSize: '13.5px',
     boxSizing: 'border-box'
   };
+
+  const userFieldInputStyle = editingIsCustomer
+    ? { ...modalInputStyle, backgroundColor: '#F6ECEA', color: '#735754', cursor: 'not-allowed' }
+    : modalInputStyle;
 
   const labelStyle = {
     display: 'block',
@@ -1686,39 +1712,95 @@ function AdminPage({ user, onLogout }) {
       {showUserModal && (
         <div onClick={() => setShowUserModal(false)} style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(59,40,39,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 95 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ backgroundColor: '#FFFDFC', borderRadius: '18px', border: '2px solid #9E7777', width: '100%', maxWidth: '520px', maxHeight: '92vh', overflowY: 'auto', padding: '24px 26px', boxShadow: '0 14px 36px rgba(0,0,0,0.22)' }}>
-            <h3 style={{ margin: '0 0 16px 0', color: '#7D4441', fontSize: '20px', fontFamily: "'Playfair Display', Georgia, serif" }}>
-              {editingUserId ? `Cập nhật người dùng #${editingUserOrder}` : 'Thêm người dùng mới'}
+            <h3 style={{ margin: '0 0 12px 0', color: '#7D4441', fontSize: '20px', fontFamily: "'Playfair Display', Georgia, serif" }}>
+              {editingUserId
+                ? editingIsCustomer
+                  ? `Cập nhật trạng thái khách hàng #${editingUserOrder}`
+                  : `Cập nhật người dùng #${editingUserOrder}`
+                : 'Thêm người dùng mới'}
             </h3>
+
+            {editingIsCustomer && (
+              <div style={{ marginBottom: '14px', padding: '10px 12px', borderRadius: '10px', backgroundColor: '#FFF5F5', border: '1px solid #E5B9BD', color: '#7D4441', fontSize: '12.5px', fontWeight: '600' }}>
+                Tài khoản Khách hàng: Admin chỉ được phép thay đổi <strong>Trạng thái</strong>, không được xem mật khẩu hoặc sửa thông tin cá nhân.
+              </div>
+            )}
 
             <form onSubmit={handleUserSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 12px' }}>
               <div style={{ gridColumn: 'span 2' }}>
                 <label style={labelStyle}>Họ và tên *</label>
-                <input type="text" value={hoTen} onChange={(e) => setHoTen(e.target.value)} placeholder="VD: Nguyễn Thị Gia Hân" style={modalInputStyle} />
+                <input
+                  type="text"
+                  value={hoTen}
+                  onChange={(e) => setHoTen(e.target.value)}
+                  disabled={editingIsCustomer}
+                  placeholder="VD: Nguyễn Thị Gia Hân"
+                  style={userFieldInputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Tên đăng nhập *</label>
-                <input type="text" value={tenDangNhapUser} onChange={(e) => setTenDangNhapUser(e.target.value)} placeholder="VD: giahan2026" style={modalInputStyle} />
+                <input
+                  type="text"
+                  value={tenDangNhapUser}
+                  onChange={(e) => setTenDangNhapUser(e.target.value)}
+                  disabled={editingIsCustomer}
+                  placeholder="VD: giahan2026"
+                  style={userFieldInputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Email</label>
-                <input type="email" value={emailUser} onChange={(e) => setEmailUser(e.target.value)} placeholder="giahan@arent.vn" style={modalInputStyle} />
+                <input
+                  type="email"
+                  value={emailUser}
+                  onChange={(e) => setEmailUser(e.target.value)}
+                  disabled={editingIsCustomer}
+                  placeholder="giahan@arent.vn"
+                  style={userFieldInputStyle}
+                />
               </div>
               <div>
-                <label style={labelStyle}>Mật khẩu *</label>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <input type={showPassword ? 'text' : 'password'} value={matKhauUser} onChange={(e) => setMatKhauUser(e.target.value)} placeholder="••••••" style={{ ...modalInputStyle, paddingRight: '46px' }} />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '10px', background: 'none', border: 'none', color: '#8A6562', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
-                    {showPassword ? 'Ẩn' : 'Hiện'}
-                  </button>
-                </div>
+                <label style={labelStyle}>Mật khẩu {editingIsCustomer ? '' : '*'}</label>
+                {editingIsCustomer ? (
+                  <input
+                    type="password"
+                    value="••••••••"
+                    disabled
+                    readOnly
+                    title="Admin không được phép xem hoặc đổi mật khẩu khách hàng"
+                    style={userFieldInputStyle}
+                  />
+                ) : (
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input type={showPassword ? 'text' : 'password'} value={matKhauUser} onChange={(e) => setMatKhauUser(e.target.value)} placeholder="••••••" style={{ ...modalInputStyle, paddingRight: '46px' }} />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '10px', background: 'none', border: 'none', color: '#8A6562', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
+                      {showPassword ? 'Ẩn' : 'Hiện'}
+                    </button>
+                  </div>
+                )}
               </div>
               <div>
                 <label style={labelStyle}>Số điện thoại *</label>
-                <input type="tel" value={dienThoaiUser} onChange={handleUserPhoneChange} placeholder="0901234567" maxLength={10} inputMode="numeric" style={modalInputStyle} />
+                <input
+                  type="tel"
+                  value={dienThoaiUser}
+                  onChange={handleUserPhoneChange}
+                  disabled={editingIsCustomer}
+                  placeholder="0901234567"
+                  maxLength={10}
+                  inputMode="numeric"
+                  style={userFieldInputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Vai trò *</label>
-                <select value={maVaiTroUser} onChange={(e) => setMaVaiTroUser(Number(e.target.value))} style={modalInputStyle}>
+                <select
+                  value={maVaiTroUser}
+                  onChange={(e) => setMaVaiTroUser(Number(e.target.value))}
+                  disabled={editingIsCustomer}
+                  style={userFieldInputStyle}
+                >
                   {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
@@ -1730,12 +1812,19 @@ function AdminPage({ user, onLogout }) {
               </div>
               <div style={{ gridColumn: 'span 2' }}>
                 <label style={labelStyle}>Địa chỉ</label>
-                <input type="text" value={diaChiUser} onChange={(e) => setDiaChiUser(e.target.value)} placeholder="Số nhà, đường, phường/xã, quận/huyện, TP..." style={modalInputStyle} />
+                <input
+                  type="text"
+                  value={diaChiUser}
+                  onChange={(e) => setDiaChiUser(e.target.value)}
+                  disabled={editingIsCustomer}
+                  placeholder="Số nhà, đường, phường/xã, quận/huyện, TP..."
+                  style={userFieldInputStyle}
+                />
               </div>
               <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
                 <button type="button" onClick={() => setShowUserModal(false)} style={{ padding: '9px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', fontWeight: '700', cursor: 'pointer' }}>Hủy</button>
                 <button type="submit" style={{ padding: '9px 22px', backgroundColor: '#9E7777', color: '#fff', border: 'none', borderRadius: '999px', fontWeight: '700', cursor: 'pointer' }}>
-                  {editingUserId ? 'Lưu thay đổi' : 'Thêm người dùng'}
+                  {editingUserId ? (editingIsCustomer ? 'Lưu trạng thái' : 'Lưu thay đổi') : 'Thêm người dùng'}
                 </button>
               </div>
             </form>

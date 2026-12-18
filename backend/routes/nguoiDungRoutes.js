@@ -4,6 +4,9 @@ const db = require('../config/db');
 
 const PHONE_REGEX = /^0\d{9}$/;
 
+const isCustomerAccount = (maVaiTro, tenVaiTro) =>
+  Number(maVaiTro) === 5 || String(tenVaiTro || '').trim().toLowerCase() === 'khachhang';
+
 const resolveVaiTroId = async (maVaiTroInput, tenVaiTroInput) => {
   if (maVaiTroInput) {
     const [byId] = await db.query(
@@ -31,13 +34,14 @@ router.get('/vaitro', async (req, res) => {
   }
 });
 
-// Lấy danh sách người dùng (JOIN VAITRO)
+// Lấy danh sách người dùng (JOIN VAITRO) - ẩn mật khẩu khách hàng
 router.get('/', async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT nd.ma_nd, nd.ma_vaitro, vt.ten_vaitro, nd.ho_ten,
-              nd.ten_dang_nhap, nd.email, nd.mat_khau, nd.dien_thoai,
-              nd.dia_chi, nd.trang_thai, nd.ngay_tao
+              nd.ten_dang_nhap, nd.email,
+              CASE WHEN vt.ten_vaitro = 'KhachHang' OR nd.ma_vaitro = 5 THEN NULL ELSE nd.mat_khau END AS mat_khau,
+              nd.dien_thoai, nd.dia_chi, nd.trang_thai, nd.ngay_tao
        FROM NGUOIDUNG nd
        INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
        ORDER BY nd.ma_nd ASC`
@@ -109,33 +113,57 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Cập nhật người dùng
+// Cập nhật người dùng (Khách hàng chỉ được phép cập nhật trang_thai)
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
-  const hoTen = String(req.body.ho_ten || '').trim();
-  const tenDangNhap = String(req.body.ten_dang_nhap || '').trim();
-  const emailRaw = String(req.body.email || '').trim();
-  const email = emailRaw || null;
-  const matKhau = String(req.body.mat_khau || '').trim();
-  const dienThoai = String(req.body.dien_thoai || '').trim();
-  const diaChi = String(req.body.dia_chi || '').trim();
-  const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
-
-  if (!hoTen || !tenDangNhap || !matKhau || !dienThoai) {
-    return res.status(400).json({
-      success: false,
-      message: 'Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập, Mật khẩu và Số điện thoại!'
-    });
-  }
-
-  if (!PHONE_REGEX.test(dienThoai)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!'
-    });
-  }
 
   try {
+    const [existingRows] = await db.query(
+      `SELECT nd.ma_nd, nd.ma_vaitro, vt.ten_vaitro
+       FROM NGUOIDUNG nd
+       INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
+       WHERE nd.ma_nd = ?
+       LIMIT 1`,
+      [id]
+    );
+
+    if (existingRows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng!' });
+    }
+
+    const existingUser = existingRows[0];
+    if (isCustomerAccount(existingUser.ma_vaitro, existingUser.ten_vaitro)) {
+      const customerStatus = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
+      if (![0, 1].includes(customerStatus)) {
+        return res.status(400).json({ success: false, message: 'Trạng thái không hợp lệ!' });
+      }
+      await db.query('UPDATE NGUOIDUNG SET trang_thai = ? WHERE ma_nd = ?', [customerStatus, id]);
+      return res.json({ success: true, message: 'Cập nhật trạng thái khách hàng thành công!' });
+    }
+
+    const hoTen = String(req.body.ho_ten || '').trim();
+    const tenDangNhap = String(req.body.ten_dang_nhap || '').trim();
+    const emailRaw = String(req.body.email || '').trim();
+    const email = emailRaw || null;
+    const matKhau = String(req.body.mat_khau || '').trim();
+    const dienThoai = String(req.body.dien_thoai || '').trim();
+    const diaChi = String(req.body.dia_chi || '').trim();
+    const trangThai = req.body.trang_thai !== undefined ? Number(req.body.trang_thai) : 1;
+
+    if (!hoTen || !tenDangNhap || !matKhau || !dienThoai) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập, Mật khẩu và Số điện thoại!'
+      });
+    }
+
+    if (!PHONE_REGEX.test(dienThoai)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!'
+      });
+    }
+
     const maVaiTro = await resolveVaiTroId(req.body.ma_vaitro, req.body.ten_vaitro);
     if (!maVaiTro) {
       return res.status(400).json({
