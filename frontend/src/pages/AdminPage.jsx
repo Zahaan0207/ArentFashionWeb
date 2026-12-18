@@ -906,30 +906,20 @@ function AdminPage({ user, onLogout }) {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveMenu('donhang')}
+            <img
+              src={butterflyRightImg}
+              alt="Bướm trang trí"
               style={{
-                background: 'none',
-                border: 'none',
-                fontSize: '14.5px',
-                fontWeight: '700',
-                color: '#4B3635',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 4px'
+                width: '64px',
+                height: '54px',
+                objectFit: 'contain',
+                pointerEvents: 'none',
+                marginTop: '-6px',
+                marginBottom: '-8px',
+                marginRight: '-4px',
+                filter: 'drop-shadow(0 4px 8px rgba(145, 92, 92, 0.24))'
               }}
-            >
-              <span>🛒</span>
-              <span>Bán hàng</span>
-              <img
-                src={butterflyRightImg}
-                alt=""
-                style={{ width: '28px', height: '26px', objectFit: 'contain', pointerEvents: 'none' }}
-              />
-            </button>
+            />
           </nav>
 
           {/* ==================== 1. TAB TỔNG QUAN ==================== */}
