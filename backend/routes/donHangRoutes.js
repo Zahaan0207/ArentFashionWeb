@@ -12,6 +12,64 @@ const VALID_ORDER_STATUSES = [
 
 const MIN_REDEEM_POINTS = 1000;
 const LOYALTY_NOTE_REGEX = /\[Dùng\s+(\d+)\s+điểm tín nhiệm:/i;
+const REFUND_TAG_REGEX = /\[YeuCauHoanTien\|([^\]]+)\]/;
+
+const sanitizeRefundField = (val) =>
+  String(val || '')
+    .replace(/[\|\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const buildRefundTag = ({ status, bankName, accountNo, accountOwner, requestedAt, completedAt }) => {
+  const parts = [
+    'YeuCauHoanTien',
+    status === 'DaHoan' ? 'DaHoan' : 'ChoHoan',
+    `bank=${sanitizeRefundField(bankName)}`,
+    `acc=${sanitizeRefundField(accountNo)}`,
+    `owner=${sanitizeRefundField(accountOwner)}`,
+    `at=${sanitizeRefundField(requestedAt || new Date().toISOString())}`
+  ];
+  if (completedAt) {
+    parts.push(`doneAt=${sanitizeRefundField(completedAt)}`);
+  }
+  return `[${parts.join('|')}]`;
+};
+
+const parseOrderNotes = (rawNote) => {
+  const raw = String(rawNote || '');
+  const match = raw.match(REFUND_TAG_REGEX);
+  const cleanNote = raw
+    .replace(REFUND_TAG_REGEX, '')
+    .replace(/\s*\|\s*$/, '')
+    .replace(/^\s*\|\s*/, '')
+    .trim();
+
+  if (!match) {
+    return { cleanNote: cleanNote || null, refundRequest: null };
+  }
+
+  const segments = match[1].split('|');
+  const status = segments[0] === 'DaHoan' ? 'DaHoan' : 'ChoHoan';
+  const meta = {};
+  for (const seg of segments.slice(1)) {
+    const eqIdx = seg.indexOf('=');
+    if (eqIdx > 0) {
+      meta[seg.slice(0, eqIdx)] = seg.slice(eqIdx + 1);
+    }
+  }
+
+  return {
+    cleanNote: cleanNote || null,
+    refundRequest: {
+      status,
+      bankName: meta.bank || '',
+      accountNo: meta.acc || '',
+      accountOwner: meta.owner || '',
+      requestedAt: meta.at || null,
+      completedAt: meta.doneAt || null
+    }
+  };
+};
 
 const parseSpentPointsFromNote = (note) => {
   const match = String(note || '').match(LOYALTY_NOTE_REGEX);
@@ -46,10 +104,15 @@ router.get('/', async (req, res) => {
       detailsByOrder[d.ma_dh].push(d);
     }
 
-    const enrichedOrders = orders.map((order) => ({
-      ...order,
-      chi_tiet: detailsByOrder[order.ma_dh] || []
-    }));
+    const enrichedOrders = orders.map((order) => {
+      const { cleanNote, refundRequest } = parseOrderNotes(order.ghi_chu);
+      return {
+        ...order,
+        ghi_chu: cleanNote,
+        refund_request: refundRequest,
+        chi_tiet: detailsByOrder[order.ma_dh] || []
+      };
+    });
 
     res.json({ success: true, data: enrichedOrders });
   } catch (error) {
@@ -445,6 +508,105 @@ router.put('/:id/status', async (req, res) => {
     if (connection) {
       connection.release();
     }
+  }
+});
+
+// Khách hàng gửi yêu cầu hoàn tiền cho đơn chuyển khoản đã hủy
+router.post('/:id/refund-request', async (req, res) => {
+  const { id } = req.params;
+  const bankName = sanitizeRefundField(req.body.ten_ngan_hang);
+  const accountNo = sanitizeRefundField(req.body.so_tai_khoan).replace(/\s+/g, '');
+  const accountOwner = sanitizeRefundField(req.body.chu_tai_khoan);
+
+  if (!bankName || !accountNo || !accountOwner) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản và Tên chủ tài khoản!'
+    });
+  }
+
+  try {
+    const [orderRows] = await db.query(
+      'SELECT ma_dh, trang_thai_dh, phuong_thuc_tt, ghi_chu FROM DONHANG WHERE ma_dh = ? LIMIT 1',
+      [id]
+    );
+    if (orderRows.length === 0) {
+      return res.status(404).json({ success: false, message: `Không tìm thấy đơn hàng #${id}.` });
+    }
+
+    const order = orderRows[0];
+    if (order.trang_thai_dh !== 'DaHuy') {
+      return res.status(400).json({
+        success: false,
+        message: 'Chỉ gửi được yêu cầu hoàn tiền cho đơn hàng đã hủy!'
+      });
+    }
+    if (String(order.phuong_thuc_tt || '').trim().toLowerCase() !== 'chuyển khoản') {
+      return res.status(400).json({
+        success: false,
+        message: 'Chỉ áp dụng hoàn tiền cho đơn thanh toán chuyển khoản!'
+      });
+    }
+
+    const { cleanNote } = parseOrderNotes(order.ghi_chu);
+    const requestedAt = new Date().toISOString();
+    const refundTag = buildRefundTag({
+      status: 'ChoHoan',
+      bankName,
+      accountNo,
+      accountOwner,
+      requestedAt
+    });
+    const nextGhiChu = [cleanNote, refundTag].filter(Boolean).join(' | ');
+
+    await db.query('UPDATE DONHANG SET ghi_chu = ? WHERE ma_dh = ?', [nextGhiChu, id]);
+
+    return res.json({
+      success: true,
+      message: 'Đã gửi yêu cầu hoàn tiền thành công!',
+      data: { status: 'ChoHoan', bankName, accountNo, accountOwner, requestedAt }
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.sqlMessage || error.message });
+  }
+});
+
+// Admin xác nhận đã hoàn tiền cho đơn hàng
+router.put('/:id/refund-complete', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const [orderRows] = await db.query(
+      'SELECT ma_dh, ghi_chu FROM DONHANG WHERE ma_dh = ? LIMIT 1',
+      [id]
+    );
+    if (orderRows.length === 0) {
+      return res.status(404).json({ success: false, message: `Không tìm thấy đơn hàng #${id}.` });
+    }
+
+    const { cleanNote, refundRequest } = parseOrderNotes(orderRows[0].ghi_chu);
+    if (!refundRequest) {
+      return res.status(400).json({
+        success: false,
+        message: 'Đơn hàng này chưa có yêu cầu hoàn tiền!'
+      });
+    }
+
+    const completedAt = new Date().toISOString();
+    const updatedTag = buildRefundTag({
+      ...refundRequest,
+      status: 'DaHoan',
+      completedAt
+    });
+    const nextGhiChu = [cleanNote, updatedTag].filter(Boolean).join(' | ');
+
+    await db.query('UPDATE DONHANG SET ghi_chu = ? WHERE ma_dh = ?', [nextGhiChu, id]);
+
+    return res.json({
+      success: true,
+      message: 'Đã xác nhận hoàn tiền thành công!'
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.sqlMessage || error.message });
   }
 });
 

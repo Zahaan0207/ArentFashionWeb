@@ -26,6 +26,45 @@ const PHONE_REGEX = /^0\d{9}$/;
 const MIN_REDEEM_POINTS = 1000;
 const LOYALTY_NOTE_REGEX = /\[Dùng\s+(\d+)\s+điểm tín nhiệm:/i;
 
+const VIETNAM_BANKS = [
+  { code: 'VCB', name: 'Vietcombank', fullName: 'Ngân hàng TMCP Ngoại thương Việt Nam' },
+  { code: 'TCB', name: 'Techcombank', fullName: 'Ngân hàng TMCP Kỹ thương Việt Nam' },
+  { code: 'MB', name: 'MB Bank', fullName: 'Ngân hàng TMCP Quân đội' },
+  { code: 'BIDV', name: 'BIDV', fullName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam' },
+  { code: 'CTG', name: 'VietinBank', fullName: 'Ngân hàng TMCP Công thương Việt Nam' },
+  { code: 'ACB', name: 'ACB', fullName: 'Ngân hàng TMCP Á Châu' },
+  { code: 'AGR', name: 'Agribank', fullName: 'Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam' },
+  { code: 'VPB', name: 'VPBank', fullName: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
+  { code: 'TPB', name: 'TPBank', fullName: 'Ngân hàng TMCP Tiên Phong' },
+  { code: 'STB', name: 'Sacombank', fullName: 'Ngân hàng TMCP Sài Gòn Thương Tín' },
+  { code: 'VIB', name: 'VIB', fullName: 'Ngân hàng TMCP Quốc tế Việt Nam' },
+  { code: 'HDB', name: 'HDBank', fullName: 'Ngân hàng TMCP Phát triển TP.HCM' },
+  { code: 'SHB', name: 'SHB', fullName: 'Ngân hàng TMCP Sài Gòn - Hà Nội' },
+  { code: 'MSB', name: 'MSB', fullName: 'Ngân hàng TMCP Hàng Hải Việt Nam' },
+  { code: 'OCB', name: 'OCB', fullName: 'Ngân hàng TMCP Phương Đông' },
+  { code: 'SEAB', name: 'SeABank', fullName: 'Ngân hàng TMCP Đông Nam Á' },
+  { code: 'LPB', name: 'LPBank', fullName: 'Ngân hàng TMCP Lộc Phát Việt Nam' },
+  { code: 'EIB', name: 'Eximbank', fullName: 'Ngân hàng TMCP Xuất Nhập khẩu Việt Nam' },
+  { code: 'NAB', name: 'Nam A Bank', fullName: 'Ngân hàng TMCP Nam Á' },
+  { code: 'ABB', name: 'ABBANK', fullName: 'Ngân hàng TMCP An Bình' },
+  { code: 'BAB', name: 'Bac A Bank', fullName: 'Ngân hàng TMCP Bắc Á' },
+  { code: 'SCB', name: 'SCB', fullName: 'Ngân hàng TMCP Sài Gòn' },
+  { code: 'SHBVN', name: 'Shinhan Bank', fullName: 'Ngân hàng TNHH MTV Shinhan Việt Nam' },
+  { code: 'WVN', name: 'Woori Bank', fullName: 'Ngân hàng TNHH MTV Woori Việt Nam' },
+  { code: 'CAKE', name: 'Cake by VPBank', fullName: 'Ngân hàng số Cake by VPBank' },
+  { code: 'TIMO', name: 'Timo', fullName: 'Ngân hàng số Timo by BVBank' },
+  { code: 'MOMO', name: 'Ví MoMo', fullName: 'Ví điện tử MoMo' }
+];
+
+const normalizeBankSearchText = (text) =>
+  String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+
 const parseSpentPointsFromNote = (note) => {
   const match = String(note || '').match(LOYALTY_NOTE_REGEX);
   return match ? Number(match[1]) || 0 : 0;
@@ -156,9 +195,11 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   // State Yêu cầu hoàn tiền (cho đơn chuyển khoản đã hủy)
   const [refundOrder, setRefundOrder] = useState(null);
   const [refundBankName, setRefundBankName] = useState('');
+  const [showBankSuggestions, setShowBankSuggestions] = useState(false);
   const [refundAccountNo, setRefundAccountNo] = useState('');
   const [refundAccountOwner, setRefundAccountOwner] = useState('');
   const [refundRequestedIds, setRefundRequestedIds] = useState([]);
+  const [submittingRefund, setSubmittingRefund] = useState(false);
 
   const featuredRef = useRef(null);
   const footerRef = useRef(null);
@@ -439,6 +480,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
       if (isTransfer) {
         setRefundOrder({ ...order, trang_thai_dh: 'DaHuy' });
         setRefundBankName('');
+        setShowBankSuggestions(false);
         setRefundAccountNo('');
         setRefundAccountOwner(user?.fullName || '');
       }
@@ -452,23 +494,37 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const handleOpenRefundModal = (order) => {
     setRefundOrder(order);
     setRefundBankName('');
+    setShowBankSuggestions(false);
     setRefundAccountNo('');
     setRefundAccountOwner(user?.fullName || '');
   };
 
-  const handleSubmitRefundRequest = (e) => {
+  const handleSubmitRefundRequest = async (e) => {
     e.preventDefault();
-    if (!refundOrder) return;
+    if (!refundOrder || submittingRefund) return;
     if (!refundBankName.trim() || !refundAccountNo.trim() || !refundAccountOwner.trim()) {
       return alert('Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản và Tên chủ tài khoản!');
     }
-    setRefundRequestedIds((prev) =>
-      prev.includes(refundOrder.ma_dh) ? prev : [...prev, refundOrder.ma_dh]
-    );
-    alert(
-      `Đã gửi yêu cầu hoàn tiền cho đơn #${refundOrder.ma_dh} (${Number(refundOrder.tong_thanh_toan).toLocaleString('vi-VN')} VND) về ${refundBankName.trim()} - STK ${refundAccountNo.trim()} (${refundAccountOwner.trim()}). Cửa hàng sẽ sớm xử lý!`
-    );
-    setRefundOrder(null);
+    setSubmittingRefund(true);
+    try {
+      await API.post(`/api/donhang/${refundOrder.ma_dh}/refund-request`, {
+        ten_ngan_hang: refundBankName.trim(),
+        so_tai_khoan: refundAccountNo.trim(),
+        chu_tai_khoan: refundAccountOwner.trim()
+      });
+      setRefundRequestedIds((prev) =>
+        prev.includes(refundOrder.ma_dh) ? prev : [...prev, refundOrder.ma_dh]
+      );
+      await fetchMyOrders();
+      alert(
+        `Đã gửi yêu cầu hoàn tiền cho đơn #${refundOrder.ma_dh} (${Number(refundOrder.tong_thanh_toan).toLocaleString('vi-VN')} VND) về ${refundBankName.trim()} - STK ${refundAccountNo.trim()} (${refundAccountOwner.trim()}). Cửa hàng sẽ sớm xử lý!`
+      );
+      setRefundOrder(null);
+    } catch (err) {
+      alert('Không thể gửi yêu cầu hoàn tiền: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setSubmittingRefund(false);
+    }
   };
 
   const isShoeProduct = (item) =>
@@ -800,6 +856,16 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const cartDiscount =
     useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, totalCartAmount) : 0;
   const cartFinalTotal = Math.max(0, totalCartAmount - cartDiscount);
+
+  const normalizedBankQuery = normalizeBankSearchText(refundBankName);
+  const bankSuggestions = normalizedBankQuery
+    ? VIETNAM_BANKS.filter(
+        (b) =>
+          normalizeBankSearchText(b.name).includes(normalizedBankQuery) ||
+          normalizeBankSearchText(b.code).includes(normalizedBankQuery) ||
+          normalizeBankSearchText(b.fullName).includes(normalizedBankQuery)
+      ).slice(0, 7)
+    : [];
 
   const buyNowTransferContent = `Arent ${selectedProduct?.ma_sku || ''} ${customerPhone || customerName || ''}`.trim();
   const cartTransferContent = `Arent GioHang ${customerPhone || customerName || ''}`.trim();
@@ -1655,7 +1721,10 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                   const isCompleted = order.trang_thai_dh === 'HoanThanh';
                   const isCancelled = order.trang_thai_dh === 'DaHuy';
                   const isTransfer = String(order.phuong_thuc_tt || '').toLowerCase() === 'chuyển khoản';
-                  const hasRequestedRefund = refundRequestedIds.includes(order.ma_dh);
+                  const refundStatus = order.refund_request?.status || null;
+                  const isRefundDone = refundStatus === 'DaHoan';
+                  const hasRequestedRefund =
+                    refundStatus === 'ChoHoan' || isRefundDone || refundRequestedIds.includes(order.ma_dh);
 
                   return (
                     <div key={order.ma_dh} style={{ display: 'flex', gap: '22px', alignItems: 'stretch', flexWrap: 'wrap' }}>
@@ -1724,15 +1793,31 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                                   style={{
                                     padding: '7px 18px',
                                     borderRadius: '8px',
-                                    border: hasRequestedRefund ? '1px solid #81E6D9' : '1px solid #AF8383',
-                                    backgroundColor: hasRequestedRefund ? '#E6FFFA' : '#F89AA8',
-                                    color: hasRequestedRefund ? '#2F855A' : '#FFFFFF',
+                                    border: isRefundDone
+                                      ? '1px solid #81E6D9'
+                                      : hasRequestedRefund
+                                      ? '1px solid #F6E05E'
+                                      : '1px solid #AF8383',
+                                    backgroundColor: isRefundDone
+                                      ? '#E6FFFA'
+                                      : hasRequestedRefund
+                                      ? '#FEFCBF'
+                                      : '#F89AA8',
+                                    color: isRefundDone
+                                      ? '#2F855A'
+                                      : hasRequestedRefund
+                                      ? '#9A6700'
+                                      : '#FFFFFF',
                                     fontSize: '13.5px',
                                     fontWeight: '700',
                                     cursor: hasRequestedRefund ? 'default' : 'pointer'
                                   }}
                                 >
-                                  {hasRequestedRefund ? 'Đã gửi yêu cầu hoàn tiền' : 'Yêu cầu hoàn tiền'}
+                                  {isRefundDone
+                                    ? '✓ Đã hoàn tiền'
+                                    : hasRequestedRefund
+                                    ? 'Đã gửi yêu cầu hoàn tiền'
+                                    : 'Yêu cầu hoàn tiền'}
                                 </button>
                               )}
 
@@ -1888,9 +1973,75 @@ function UserShop({ user, onLogout, onUserUpdate }) {
             </p>
 
             <form onSubmit={handleSubmitRefundRequest} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
+              <div style={{ position: 'relative' }}>
                 <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tên ngân hàng *</label>
-                <input type="text" value={refundBankName} onChange={(e) => setRefundBankName(e.target.value)} placeholder="VD: Techcombank, Vietcombank, MB..." style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13.5px', boxSizing: 'border-box' }} />
+                <input
+                  type="text"
+                  autoComplete="off"
+                  value={refundBankName}
+                  onFocus={() => setShowBankSuggestions(true)}
+                  onBlur={() => setShowBankSuggestions(false)}
+                  onChange={(e) => {
+                    setRefundBankName(e.target.value);
+                    setShowBankSuggestions(true);
+                  }}
+                  placeholder="VD: Techcombank, Vietcombank, MB..."
+                  style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13.5px', boxSizing: 'border-box' }}
+                />
+
+                {showBankSuggestions && bankSuggestions.length > 0 && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 4px)',
+                      left: 0,
+                      right: 0,
+                      backgroundColor: '#FFFDFC',
+                      border: '1.5px solid #DFC9C5',
+                      borderRadius: '10px',
+                      boxShadow: '0 8px 20px rgba(75, 54, 53, 0.16)',
+                      maxHeight: '210px',
+                      overflowY: 'auto',
+                      zIndex: 20,
+                      padding: '4px'
+                    }}
+                  >
+                    {bankSuggestions.map((bank) => (
+                      <button
+                        key={bank.code}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setRefundBankName(bank.name);
+                          setShowBankSuggestions(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          background: 'none',
+                          border: 'none',
+                          borderRadius: '7px',
+                          padding: '8px 10px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px'
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#4B3635' }}>{bank.name}</div>
+                          <div style={{ fontSize: '11.5px', color: '#8A6562', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {bank.fullName}
+                          </div>
+                        </div>
+                        <span style={{ backgroundColor: '#F6ECEA', color: '#7D4441', borderRadius: '6px', padding: '2px 7px', fontSize: '11px', fontWeight: '700', flexShrink: 0 }}>
+                          {bank.code}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1907,8 +2058,8 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <button type="button" onClick={() => setRefundOrder(null)} style={{ padding: '8px 18px', borderRadius: '999px', border: 'none', backgroundColor: '#D6C5BE', color: '#4B3635', fontWeight: '700', cursor: 'pointer' }}>
                   Hủy
                 </button>
-                <button type="submit" style={{ padding: '8px 20px', borderRadius: '999px', border: 'none', backgroundColor: '#F89AA8', color: '#FFFFFF', fontWeight: '700', cursor: 'pointer' }}>
-                  Gửi yêu cầu hoàn tiền
+                <button type="submit" disabled={submittingRefund} style={{ padding: '8px 20px', borderRadius: '999px', border: 'none', backgroundColor: '#F89AA8', color: '#FFFFFF', fontWeight: '700', cursor: submittingRefund ? 'wait' : 'pointer', opacity: submittingRefund ? 0.7 : 1 }}>
+                  {submittingRefund ? 'Đang gửi...' : 'Gửi yêu cầu hoàn tiền'}
                 </button>
               </div>
             </form>

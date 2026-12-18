@@ -16,6 +16,7 @@ const USER_STATUS_OPTIONS = [
 const ROLE_OPTIONS = [
   { value: 1, key: 'Admin', label: 'Quản trị viên', bg: '#FED7D7', color: '#9B2C2C' },
   { value: 2, key: 'NVBanHang', label: 'NV Bán hàng', bg: '#BEE3F8', color: '#2B6CB0' },
+  { value: 3, key: 'KhachHang', label: 'Khách hàng', bg: '#C6F6D5', color: '#276749' }
 ];
 
 const ORDER_STATUS_OPTIONS = [
@@ -120,6 +121,7 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [orderDetailTab, setOrderDetailTab] = useState('info'); // 'info' | 'payment'
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [completingRefundId, setCompletingRefundId] = useState(null);
 
   const [editingOrder, setEditingOrder] = useState(null);
   const [editOrderName, setEditOrderName] = useState('');
@@ -175,8 +177,8 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
     }
   };
 
-  const fetchOrders = async () => {
-    setLoadingOrders(true);
+  const fetchOrders = async (silent = false) => {
+    if (!silent) setLoadingOrders(true);
     try {
       const res = await API.get('/api/donhang');
       if (res.data.success) {
@@ -189,9 +191,11 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
         setOrders(ascOrders.reverse());
       }
     } catch (err) {
-      alert('Lỗi tải danh sách đơn hàng: ' + (err.response?.data?.message || err.message));
+      if (!silent) {
+        alert('Lỗi tải danh sách đơn hàng: ' + (err.response?.data?.message || err.message));
+      }
     } finally {
-      setLoadingOrders(false);
+      if (!silent) setLoadingOrders(false);
     }
   };
 
@@ -217,6 +221,10 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
     fetchOrders();
     if (!isStaff) {
       fetchUsers();
+      const timer = setInterval(() => {
+        fetchOrders(true);
+      }, 15000);
+      return () => clearInterval(timer);
     }
   }, [isStaff]);
 
@@ -452,6 +460,40 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
     (sum, o) => sum + Number(o.tong_thanh_toan || 0),
     0
   );
+
+  const refundNotifications = orders
+    .filter((o) => Boolean(o.refund_request))
+    .sort((a, b) => {
+      const aPending = a.refund_request?.status === 'ChoHoan' ? 0 : 1;
+      const bPending = b.refund_request?.status === 'ChoHoan' ? 0 : 1;
+      if (aPending !== bPending) return aPending - bPending;
+      return new Date(b.refund_request?.requestedAt || b.ngay_dat || 0) - new Date(a.refund_request?.requestedAt || a.ngay_dat || 0);
+    });
+  const pendingRefundCount = refundNotifications.filter(
+    (o) => o.refund_request?.status === 'ChoHoan'
+  ).length;
+
+  const handleCompleteRefund = async (order) => {
+    if (!order || completingRefundId) return;
+    const orderLabel = order.displayOrderCode || formatOrderCode(order.ma_dh);
+    if (
+      !window.confirm(
+        `Xác nhận đã chuyển hoàn ${Number(order.tong_thanh_toan).toLocaleString('vi-VN')} đ cho đơn ${orderLabel} (${order.refund_request?.bankName} - ${order.refund_request?.accountNo})?`
+      )
+    ) {
+      return;
+    }
+    setCompletingRefundId(order.ma_dh);
+    try {
+      await API.put(`/api/donhang/${order.ma_dh}/refund-complete`);
+      await fetchOrders();
+      alert(`Đã xác nhận hoàn tiền cho đơn ${orderLabel}!`);
+    } catch (err) {
+      alert('Lỗi xác nhận hoàn tiền: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setCompletingRefundId(null);
+    }
+  };
 
   const handleOrderStatusChange = async (maDh, newStatus) => {
     const currentOrder = orders.find((o) => Number(o.ma_dh) === Number(maDh));
@@ -915,6 +957,53 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '14px', fontWeight: '700', color: '#1F1817' }}>
+          {!isStaff && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMenu('thongbao');
+                fetchOrders(true);
+              }}
+              title="Thông báo yêu cầu hoàn tiền"
+              style={{
+                backgroundColor: activeMenu === 'thongbao' ? '#F89AA8' : '#F6ECEA',
+                border: '1px solid #DFC9C5',
+                borderRadius: '999px',
+                padding: '6px 13px',
+                fontSize: '13.5px',
+                fontWeight: '700',
+                color: activeMenu === 'thongbao' ? '#FFFFFF' : '#7D4441',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                position: 'relative'
+              }}
+            >
+              <span>🔔</span>
+              <span>Thông báo</span>
+              {pendingRefundCount > 0 && (
+                <span
+                  style={{
+                    backgroundColor: '#E53E3E',
+                    color: '#FFFFFF',
+                    borderRadius: '999px',
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 5px',
+                    fontSize: '11px',
+                    fontWeight: '800',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {pendingRefundCount}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Dropdown Admin (icon người + đăng xuất) */}
           <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <button
@@ -1014,6 +1103,25 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
                 <button type="button" onClick={() => setActiveMenu('nguoidung')} style={subNavTabStyle('nguoidung')}>
                   <span>👤</span>
                   <span>Người dùng</span>
+                </button>
+              )}
+
+              {!isStaff && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu('thongbao');
+                    fetchOrders(true);
+                  }}
+                  style={subNavTabStyle('thongbao')}
+                >
+                  <span>🔔</span>
+                  <span>Thông báo</span>
+                  {pendingRefundCount > 0 && (
+                    <span style={{ backgroundColor: '#FED7D7', color: '#C53030', borderRadius: '999px', padding: '1px 7px', fontSize: '11px', fontWeight: '800' }}>
+                      {pendingRefundCount}
+                    </span>
+                  )}
                 </button>
               )}
             </div>
@@ -1550,6 +1658,148 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* ==================== 6. TAB THÔNG BÁO HOÀN TIỀN (ADMIN) ==================== */}
+          {!isStaff && activeMenu === 'thongbao' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '26px' }}>🔔</span>
+                  <h2 style={{ margin: 0, fontFamily: "'Playfair Display', Georgia, serif", fontSize: '28px', color: '#7D4441' }}>
+                    Thông báo hoàn tiền
+                  </h2>
+                  {pendingRefundCount > 0 && (
+                    <span style={{ backgroundColor: '#FED7D7', color: '#C53030', borderRadius: '999px', padding: '4px 12px', fontSize: '12.5px', fontWeight: '800' }}>
+                      {pendingRefundCount} chờ hoàn tiền
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => fetchOrders()}
+                  title="Làm mới thông báo"
+                  style={{ backgroundColor: '#9E7777', color: '#FFFFFF', border: 'none', borderRadius: '999px', padding: '8px 16px', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}
+                >
+                  ↻ Làm mới
+                </button>
+              </div>
+
+              {refundNotifications.length === 0 ? (
+                <div style={{ backgroundColor: '#FFFDFB', border: '1px solid #DFC9C5', borderRadius: '18px', padding: '42px 24px', textAlign: 'center', color: '#735754', fontSize: '15px', fontWeight: '600' }}>
+                  Hiện chưa có yêu cầu hoàn tiền nào từ khách hàng.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  {refundNotifications.map((o) => {
+                    const req = o.refund_request;
+                    const isWaiting = req?.status === 'ChoHoan';
+                    const orderCode = o.displayOrderCode || formatOrderCode(o.ma_dh);
+                    return (
+                      <div
+                        key={o.ma_dh}
+                        style={{
+                          backgroundColor: isWaiting ? '#FFFDFB' : '#F8F2EE',
+                          border: isWaiting ? '2px solid #F89AA8' : '1px solid #DFC9C5',
+                          borderRadius: '18px',
+                          padding: '18px 22px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '18px',
+                          flexWrap: 'wrap',
+                          boxShadow: isWaiting ? '0 6px 18px rgba(248, 154, 168, 0.16)' : 'none'
+                        }}
+                      >
+                        <div style={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                backgroundColor: isWaiting ? '#FEF08A' : '#E6FFFA',
+                                color: isWaiting ? '#9A6700' : '#2F855A',
+                                padding: '3px 11px',
+                                borderRadius: '999px',
+                                fontSize: '12px',
+                                fontWeight: '800'
+                              }}
+                            >
+                              {isWaiting ? '⏳ Chờ hoàn tiền' : '✓ Đã hoàn tiền'}
+                            </span>
+                            <strong style={{ fontSize: '15px', color: '#7D4441' }}>
+                              Đơn hàng {orderCode}
+                            </strong>
+                            <span style={{ fontSize: '13px', color: '#5E4B49' }}>
+                              • Khách: <strong>{o.nguoi_nhan}</strong> ({o.sdt_nhan})
+                            </span>
+                          </div>
+
+                          <div style={{ fontSize: '13.5px', color: '#4B3635', backgroundColor: '#FAF5F2', border: '1px solid #EAD8D5', borderRadius: '10px', padding: '10px 14px', lineHeight: 1.65 }}>
+                            <div>
+                              Số tiền hoàn:{' '}
+                              <strong style={{ color: '#C84B82', fontSize: '15px' }}>
+                                {Number(o.tong_thanh_toan).toLocaleString('vi-VN')} đ
+                              </strong>
+                            </div>
+                            <div>
+                              Ngân hàng: <strong>{req?.bankName}</strong> • Số TK: <strong>{req?.accountNo}</strong> • Chủ TK: <strong>{req?.accountOwner}</strong>
+                            </div>
+                            {req?.requestedAt && (
+                              <div style={{ fontSize: '12px', color: '#735754' }}>
+                                Gửi lúc: {formatDateTime(req.requestedAt)}
+                                {req?.completedAt ? ` • Hoàn lúc: ${formatDateTime(req.completedAt)}` : ''}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          {isWaiting && (
+                            <button
+                              type="button"
+                              disabled={completingRefundId === o.ma_dh}
+                              onClick={() => handleCompleteRefund(o)}
+                              style={{
+                                backgroundColor: '#F89AA8',
+                                color: '#FFFFFF',
+                                border: 'none',
+                                borderRadius: '999px',
+                                padding: '9px 18px',
+                                fontSize: '13px',
+                                fontWeight: '700',
+                                cursor: completingRefundId === o.ma_dh ? 'wait' : 'pointer',
+                                opacity: completingRefundId === o.ma_dh ? 0.7 : 1
+                              }}
+                            >
+                              {completingRefundId === o.ma_dh ? 'Đang xử lý...' : '✓ Xác nhận đã hoàn tiền'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveMenu('donhang');
+                              setExpandedOrderId(o.ma_dh);
+                            }}
+                            style={{
+                              backgroundColor: '#E5CECC',
+                              color: '#4B3635',
+                              border: 'none',
+                              borderRadius: '999px',
+                              padding: '9px 15px',
+                              fontSize: '13px',
+                              fontWeight: '700',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Xem đơn hàng
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
