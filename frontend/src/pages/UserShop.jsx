@@ -35,20 +35,6 @@ const PHONE_REGEX = /^0\d{9}$/;
 const MIN_REDEEM_POINTS = 1000;
 const LOYALTY_NOTE_REGEX = /\[Dùng\s+(\d+)\s+điểm tín nhiệm:/i;
 
-const detectCityFromAddress = (rawAddress) => {
-  const norm = normalizeSearchText(rawAddress);
-  if (!norm) return '';
-  const matched = VIETNAM_CITIES.find(
-    (c) =>
-      norm.includes(normalizeSearchText(c.name)) ||
-      c.aliases.split(',').some((alias) => {
-        const cleanAlias = alias.trim();
-        return cleanAlias.length >= 3 && norm.includes(cleanAlias);
-      })
-  );
-  return matched ? matched.name : '';
-};
-
 const parseSpentPointsFromNote = (note) => {
   const match = String(note || '').match(LOYALTY_NOTE_REGEX);
   return match ? Number(match[1]) || 0 : 0;
@@ -139,7 +125,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const [quantity, setQuantity] = useState(1);
   const [customerName, setCustomerName] = useState(user?.fullName || user?.username || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
-  const [addrCity, setAddrCity] = useState(() => detectCityFromAddress(user?.address));
+  const [addrCity, setAddrCity] = useState('');
   const [addrWard, setAddrWard] = useState('');
   const [addrStreet, setAddrStreet] = useState('');
   const [addrHouseNo, setAddrHouseNo] = useState('');
@@ -984,7 +970,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 setAddrCity(e.target.value);
                 setActiveAddrSuggest('city');
               }}
-              placeholder="VD: TP. Hồ Chí Minh..."
+              placeholder="Thành phố / Tỉnh"
               style={fieldStyle}
             />
             {activeAddrSuggest === 'city' &&
@@ -1004,7 +990,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 setAddrWard(e.target.value);
                 setActiveAddrSuggest('ward');
               }}
-              placeholder="VD: Phường Chánh Hưng..."
+              placeholder="Phường / Xã"
               style={fieldStyle}
             />
             {activeAddrSuggest === 'ward' &&
@@ -1024,7 +1010,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 setAddrStreet(e.target.value);
                 setActiveAddrSuggest('street');
               }}
-              placeholder="VD: Đường Phạm Thế Hiển..."
+              placeholder="Tên đường"
               style={fieldStyle}
             />
             {activeAddrSuggest === 'street' &&
@@ -1039,7 +1025,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
               autoComplete="off"
               value={addrHouseNo}
               onChange={(e) => setAddrHouseNo(e.target.value)}
-              placeholder="Tự nhập (VD: 123/4)"
+              placeholder="Số nhà / Tòa nhà"
               style={fieldStyle}
             />
           </div>
@@ -2176,7 +2162,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                     setRefundBankName(e.target.value);
                     setShowBankSuggestions(true);
                   }}
-                  placeholder="VD: Techcombank, Vietcombank, MB..."
+                  placeholder="Techcombank, Vietcombank, MB..."
                   style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13.5px', boxSizing: 'border-box' }}
                 />
 
