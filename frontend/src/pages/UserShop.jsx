@@ -22,7 +22,8 @@ import {
   COMMON_WARDS,
   STREETS_BY_CITY,
   COMMON_STREETS,
-  normalizeSearchText
+  normalizeSearchText,
+  estimateShippingFromStore
 } from '../data/vietnamOptions';
 
 const DRESS_CATEGORIES = ['Tất cả', 'Trang phục'];
@@ -617,7 +618,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         sdt_nhan: customerPhone.trim(),
         dia_chi_giao: composedShippingAddress,
         phuong_thuc_tt: paymentMethod,
-        phi_van_chuyen: 0,
+        phi_van_chuyen: shippingFee,
         ghi_chu: noteWithSize || null,
         useLoyaltyPoints: useLoyaltyDiscount && canRedeemLoyalty,
         items: [
@@ -637,6 +638,8 @@ function UserShop({ user, onLogout, onUserUpdate }) {
           summary: `${quantity}x "${selectedProduct.ten_sp}"${sizeLabel}`,
           total: orderTotal,
           discount: usedDiscount,
+          shippingFee,
+          distanceKm: shippingEstimate.distanceKm,
           paymentMethod,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
@@ -676,7 +679,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
         sdt_nhan: customerPhone.trim(),
         dia_chi_giao: composedShippingAddress,
         phuong_thuc_tt: paymentMethod,
-        phi_van_chuyen: 0,
+        phi_van_chuyen: shippingFee,
         ghi_chu: fullNote,
         useLoyaltyPoints: useLoyaltyDiscount && canRedeemLoyalty,
         items: cartItems.map((item) => ({
@@ -693,6 +696,8 @@ function UserShop({ user, onLogout, onUserUpdate }) {
           summary: `${totalCartCount} sản phẩm (${sizeSummary})`,
           total: orderTotal,
           discount: usedDiscount,
+          shippingFee,
+          distanceKm: shippingEstimate.distanceKm,
           paymentMethod,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
@@ -836,13 +841,23 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const mainImageSrc = gallery[activeImageIndex] || gallery[0];
   const thumbnailIndices = [0, 1, 2].filter((idx) => idx !== activeImageIndex);
 
+  const shippingEstimate = estimateShippingFromStore({
+    city: addrCity,
+    ward: addrWard,
+    street: addrStreet
+  });
+  const shippingFee = shippingEstimate.fee;
+
   const buyNowTotal = selectedProduct ? Number(selectedProduct.gia_ban) * quantity : 0;
+  const buyNowBeforeDiscount = buyNowTotal + shippingFee;
   const buyNowDiscount =
-    useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, buyNowTotal) : 0;
-  const buyNowFinalTotal = Math.max(0, buyNowTotal - buyNowDiscount);
+    useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, buyNowBeforeDiscount) : 0;
+  const buyNowFinalTotal = Math.max(0, buyNowBeforeDiscount - buyNowDiscount);
+
+  const cartBeforeDiscount = totalCartAmount + shippingFee;
   const cartDiscount =
-    useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, totalCartAmount) : 0;
-  const cartFinalTotal = Math.max(0, totalCartAmount - cartDiscount);
+    useLoyaltyDiscount && canRedeemLoyalty ? Math.min(availableLoyaltyPoints, cartBeforeDiscount) : 0;
+  const cartFinalTotal = Math.max(0, cartBeforeDiscount - cartDiscount);
 
   const normalizedBankQuery = normalizeSearchText(refundBankName);
   const bankSuggestions = normalizedBankQuery
@@ -1030,9 +1045,57 @@ function UserShop({ user, onLogout, onUserUpdate }) {
             />
           </div>
         </div>
+
+        <div
+          style={{
+            fontSize: '12px',
+            color: '#735754',
+            backgroundColor: '#FFF8F6',
+            border: '1px solid #EAD8D5',
+            borderRadius: '8px',
+            padding: '7px 10px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '6px'
+          }}
+        >
+          <span>Từ tiệm: <strong>180 Cao Lỗ</strong> (10.000đ/km)</span>
+          {shippingFee > 0 ? (
+            <strong style={{ color: '#7D4441' }}>
+              ~{shippingEstimate.distanceKm} km → +{shippingFee.toLocaleString('vi-VN')} VND
+            </strong>
+          ) : (
+            <span style={{ fontStyle: 'italic' }}>Nhập Đường / Khu vực để ước tính phí</span>
+          )}
+        </div>
       </div>
     );
   };
+
+  const renderOrderSummaryBox = (itemsTotal, discountAmount, finalAmount) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#634846' }}>
+        <span>Tiền hàng:</span>
+        <span>{itemsTotal.toLocaleString('vi-VN')} VND</span>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#7D4441', fontWeight: '600' }}>
+        <span>Phí vận chuyển{shippingFee > 0 ? ` (~${shippingEstimate.distanceKm} km)` : ''}:</span>
+        <span>{shippingFee > 0 ? `+${shippingFee.toLocaleString('vi-VN')} VND` : '0 VND'}</span>
+      </div>
+      {discountAmount > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
+          <span>Giảm giá:</span>
+          <span>-{discountAmount.toLocaleString('vi-VN')} VND</span>
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px' }}>
+        <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
+        <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{finalAmount.toLocaleString('vi-VN')}VND</span>
+      </div>
+    </div>
+  );
 
   const buyNowTransferContent = `Arent ${selectedProduct?.ma_sku || ''} ${customerPhone || customerName || ''}`.trim();
   const cartTransferContent = `Arent GioHang ${customerPhone || customerName || ''}`.trim();
@@ -2297,22 +2360,11 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="VD: Giao giờ hành chính, gọi trước khi giao..." style={{ width: '100%', padding: '10px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box' }} />
               </div>
 
-              {renderLoyaltyDiscountBox(buyNowTotal)}
+              {renderLoyaltyDiscountBox(buyNowBeforeDiscount)}
 
               {renderPaymentSection(buyNowFinalTotal, buyNowTransferContent)}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
-                {buyNowDiscount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
-                    <span>Giảm giá:</span>
-                    <span>-{buyNowDiscount.toLocaleString('vi-VN')} VND</span>
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#634846' }}>Tổng thanh toán:</span>
-                  <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{buyNowFinalTotal.toLocaleString('vi-VN')}VND</span>
-                </div>
-              </div>
+              {renderOrderSummaryBox(buyNowTotal, buyNowDiscount, buyNowFinalTotal)}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
                 <button type="button" onClick={() => setShowBuyNowModal(false)} style={{ padding: '9px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}>Hủy</button>
@@ -2366,22 +2418,11 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 {renderShippingAddressFields()}
                 <input type="text" value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder="Ghi chú đơn hàng (tùy chọn)" style={{ width: '100%', padding: '9px 12px', border: '1px solid #DFC9C5', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }} />
 
-                {renderLoyaltyDiscountBox(totalCartAmount)}
+                {renderLoyaltyDiscountBox(cartBeforeDiscount)}
 
                 {renderPaymentSection(cartFinalTotal, cartTransferContent)}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '6px', borderTop: '1px solid #F1E3E0' }}>
-                  {cartDiscount > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: '#2F855A', fontWeight: '700' }}>
-                      <span>Giảm giá:</span>
-                      <span>-{cartDiscount.toLocaleString('vi-VN')} VND</span>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', fontWeight: '700', color: '#634846' }}>Tổng cộng:</span>
-                    <span style={{ fontSize: '17px', fontWeight: '800', color: '#DB5898' }}>{cartFinalTotal.toLocaleString('vi-VN')}VND</span>
-                  </div>
-                </div>
+                {renderOrderSummaryBox(totalCartAmount, cartDiscount, cartFinalTotal)}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
                   <button type="button" onClick={() => setShowCartModal(false)} style={{ padding: '8px 18px', backgroundColor: '#D6C5BE', color: '#4B3635', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}>Đóng</button>
@@ -2421,6 +2462,12 @@ function UserShop({ user, onLogout, onUserUpdate }) {
 
             <div style={{ backgroundColor: '#FFF6F4', border: '1px solid #E6D5D2', borderRadius: '12px', padding: '14px 16px', textAlign: 'left', fontSize: '13.5px', color: '#4B3635', lineHeight: 1.65, marginBottom: '20px' }}>
               <div><strong>Sản phẩm:</strong> {orderNotice.summary}</div>
+              {Number(orderNotice.shippingFee) > 0 && (
+                <div>
+                  <strong>Phí vận chuyển (~{orderNotice.distanceKm || 1} km):</strong>{' '}
+                  +{Number(orderNotice.shippingFee).toLocaleString('vi-VN')} VND
+                </div>
+              )}
               {Number(orderNotice.discount) > 0 && (
                 <div><strong>Giảm giá:</strong> <strong style={{ color: '#2F855A' }}>-{Number(orderNotice.discount).toLocaleString('vi-VN')} VND</strong></div>
               )}
