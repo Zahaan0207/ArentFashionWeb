@@ -3,6 +3,7 @@ import './App.css';
 import LoginPage from './pages/LoginPage';
 import Signup from './pages/Signup';
 import AdminPage from './pages/AdminPage';
+import NvBanHangPage from './pages/NvBanHangPage';
 import UserShop from './pages/UserShop';
 
 const STORAGE_KEY = 'arent_current_user';
@@ -55,12 +56,20 @@ function App() {
     );
   }
 
-  const isAdmin = currentUser.role === 'admin' || currentUser.roleName === 'Admin';
+  const cleanRoleName = String(currentUser.roleName || '').trim().toLowerCase();
+  const isAdmin = currentUser.role === 'admin' || cleanRoleName === 'admin';
   const isStaff =
-    currentUser.role === 'staff' || currentUser.roleName === 'NVBanHang';
+    !isAdmin &&
+    (currentUser.role === 'staff' ||
+      cleanRoleName === 'nvbanhang' ||
+      cleanRoleName === 'nv bán hàng');
 
-  if (isAdmin || isStaff) {
+  if (isAdmin) {
     return <AdminPage user={currentUser} onLogout={handleLogout} />;
+  }
+
+  if (isStaff) {
+    return <NvBanHangPage user={currentUser} onLogout={handleLogout} />;
   }
 
   return <UserShop user={currentUser} onLogout={handleLogout} onUserUpdate={handleLoginSuccess} />;

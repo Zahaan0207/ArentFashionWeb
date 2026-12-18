@@ -5,10 +5,20 @@ const db = require('../config/db');
 const PHONE_REGEX = /^0\d{9}$/;
 const ALLOWED_ROLE_NAMES = ['Admin', 'NVBanHang', 'KhachHang'];
 
-const isCustomerAccount = (maVaiTro, tenVaiTro) =>
-  Number(maVaiTro) === 5 || String(tenVaiTro || '').trim().toLowerCase() === 'khachhang';
+const isCustomerAccount = (_maVaiTro, tenVaiTro) =>
+  String(tenVaiTro || '').trim().toLowerCase() === 'khachhang';
 
 const resolveVaiTroId = async (maVaiTroInput, tenVaiTroInput) => {
+  if (tenVaiTroInput) {
+    const cleanTen = String(tenVaiTroInput).trim();
+    if (!ALLOWED_ROLE_NAMES.includes(cleanTen)) return null;
+    const [byName] = await db.query(
+      'SELECT ma_vaitro FROM VAITRO WHERE ten_vaitro = ? LIMIT 1',
+      [cleanTen]
+    );
+    if (byName.length > 0) return byName[0].ma_vaitro;
+  }
+
   if (maVaiTroInput) {
     const [byId] = await db.query(
       'SELECT ma_vaitro, ten_vaitro FROM VAITRO WHERE ma_vaitro = ? LIMIT 1',
@@ -19,13 +29,7 @@ const resolveVaiTroId = async (maVaiTroInput, tenVaiTroInput) => {
     }
   }
 
-  const cleanTen = String(tenVaiTroInput || 'KhachHang').trim();
-  if (!ALLOWED_ROLE_NAMES.includes(cleanTen)) return null;
-  const [byName] = await db.query(
-    'SELECT ma_vaitro FROM VAITRO WHERE ten_vaitro = ? LIMIT 1',
-    [cleanTen]
-  );
-  return byName[0]?.ma_vaitro || null;
+  return null;
 };
 
 // Lấy danh sách vai trò
@@ -46,7 +50,7 @@ router.get('/', async (req, res) => {
     const [rows] = await db.query(
       `SELECT nd.ma_nd, nd.ma_vaitro, vt.ten_vaitro, nd.ho_ten,
               nd.ten_dang_nhap, nd.email,
-              CASE WHEN vt.ten_vaitro = 'KhachHang' OR nd.ma_vaitro = 5 THEN NULL ELSE nd.mat_khau END AS mat_khau,
+              CASE WHEN LOWER(vt.ten_vaitro) = 'khachhang' THEN NULL ELSE nd.mat_khau END AS mat_khau,
               nd.dien_thoai, nd.dia_chi, nd.trang_thai, nd.ngay_tao
        FROM NGUOIDUNG nd
        INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro

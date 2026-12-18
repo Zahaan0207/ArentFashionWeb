@@ -16,7 +16,6 @@ const USER_STATUS_OPTIONS = [
 const ROLE_OPTIONS = [
   { value: 1, key: 'Admin', label: 'Quản trị viên', bg: '#FED7D7', color: '#9B2C2C' },
   { value: 2, key: 'NVBanHang', label: 'NV Bán hàng', bg: '#BEE3F8', color: '#2B6CB0' },
-  { value: 3 key: 'KhachHang', label: 'Khách hàng', bg: '#C6F6D5', color: '#276749' }
 ];
 
 const ORDER_STATUS_OPTIONS = [
@@ -63,13 +62,16 @@ const formatDateTime = (dateStr) => {
   });
 };
 
-function AdminPage({ user, onLogout }) {
+function AdminPage({ user, onLogout, mode = 'admin' }) {
+  const cleanRoleName = String(user?.roleName || '').trim().toLowerCase();
   const isStaff =
-    user?.role !== 'admin' &&
-    user?.roleName !== 'Admin' &&
-    (user?.role === 'staff' || STAFF_ROLE_NAMES.includes(user?.roleName));
+    mode === 'nvbanhang' ||
+    (user?.role !== 'admin' &&
+      cleanRoleName !== 'admin' &&
+      (user?.role === 'staff' || STAFF_ROLE_NAMES.some((r) => r.toLowerCase() === cleanRoleName)));
   const currentRoleLabel =
-    ROLE_OPTIONS.find((r) => r.key === user?.roleName)?.label || (isStaff ? 'Nhân viên' : 'Admin');
+    ROLE_OPTIONS.find((r) => r.key.toLowerCase() === cleanRoleName)?.label ||
+    (isStaff ? 'NV Bán hàng' : 'Quản trị viên');
   // 'dashboard' | 'sanpham' | 'donhang' | 'doanhthu' | 'nguoidung'
   const [activeMenu, setActiveMenu] = useState('dashboard');
   const [topDropdown, setTopDropdown] = useState(null); // 'settings' | 'admin' | null
@@ -149,7 +151,7 @@ function AdminPage({ user, onLogout }) {
   const [showPassword, setShowPassword] = useState(false);
   const [dienThoaiUser, setDienThoaiUser] = useState('');
   const [diaChiUser, setDiaChiUser] = useState('');
-  const [maVaiTroUser, setMaVaiTroUser] = useState(5);
+  const [maVaiTroUser, setMaVaiTroUser] = useState(3);
   const [trangThaiUser, setTrangThaiUser] = useState(1);
 
   const fetchProducts = async () => {
@@ -561,7 +563,8 @@ function AdminPage({ user, onLogout }) {
       u.dia_chi?.toLowerCase().includes(keyword);
 
     const matchRole =
-      selectedRoleFilter === 'Tất cả' || Number(u.ma_vaitro) === Number(selectedRoleFilter);
+      selectedRoleFilter === 'Tất cả' ||
+      String(u.ten_vaitro || '').trim() === selectedRoleFilter;
 
     const matchStatus =
       userStatusFilter === 'all' || String(Number(u.trang_thai ?? 1)) === userStatusFilter;
@@ -580,7 +583,7 @@ function AdminPage({ user, onLogout }) {
     setShowPassword(false);
     setDienThoaiUser('');
     setDiaChiUser('');
-    setMaVaiTroUser(5);
+    setMaVaiTroUser(3);
     setTrangThaiUser(1);
   };
 
@@ -624,6 +627,7 @@ function AdminPage({ user, onLogout }) {
       return alert('Số điện thoại phải gồm đúng 10 số và bắt đầu bằng số 0!');
     }
 
+    const matchedRoleOption = ROLE_OPTIONS.find((r) => Number(r.value) === Number(maVaiTroUser));
     const payload = {
       ho_ten: cleanName,
       ten_dang_nhap: cleanUsername,
@@ -632,6 +636,7 @@ function AdminPage({ user, onLogout }) {
       dien_thoai: cleanPhone,
       dia_chi: cleanAddress,
       ma_vaitro: Number(maVaiTroUser),
+      ten_vaitro: matchedRoleOption?.key || 'KhachHang',
       trang_thai: Number(trangThaiUser)
     };
 
@@ -652,10 +657,13 @@ function AdminPage({ user, onLogout }) {
   };
 
   const isCustomerRole = (u) =>
-    Number(u?.ma_vaitro) === 5 || String(u?.ten_vaitro || '').trim().toLowerCase() === 'khachhang';
+    String(u?.ten_vaitro || '').trim().toLowerCase() === 'khachhang';
 
   const handleEditUser = (u) => {
     const targetIsCustomer = isCustomerRole(u);
+    const matchedOption =
+      ROLE_OPTIONS.find((r) => r.key === u.ten_vaitro) ||
+      ROLE_OPTIONS.find((r) => Number(r.value) === Number(u.ma_vaitro));
     setEditingUserId(u.ma_nd);
     setEditingUserOrder(u.displayOrder);
     setEditingIsCustomer(targetIsCustomer);
@@ -666,7 +674,7 @@ function AdminPage({ user, onLogout }) {
     setShowPassword(false);
     setDienThoaiUser(u.dien_thoai || '');
     setDiaChiUser(u.dia_chi || '');
-    setMaVaiTroUser(Number(u.ma_vaitro) || 5);
+    setMaVaiTroUser(matchedOption ? matchedOption.value : 3);
     setTrangThaiUser(u.trang_thai ?? 1);
     setShowUserModal(true);
   };
@@ -739,7 +747,9 @@ function AdminPage({ user, onLogout }) {
   };
 
   const getRoleLabel = (u) => {
-    const found = ROLE_OPTIONS.find((r) => Number(r.value) === Number(u.ma_vaitro) || r.key === u.ten_vaitro);
+    const found =
+      ROLE_OPTIONS.find((r) => r.key === u.ten_vaitro) ||
+      ROLE_OPTIONS.find((r) => Number(r.value) === Number(u.ma_vaitro));
     return found?.label || u.ten_vaitro || 'Khách hàng';
   };
 
@@ -1571,7 +1581,7 @@ function AdminPage({ user, onLogout }) {
                     >
                       <option value="Tất cả">Chọn vai trò...</option>
                       {ROLE_OPTIONS.map((r) => (
-                        <option key={r.value} value={r.value}>{r.label}</option>
+                        <option key={r.key} value={r.key}>{r.label}</option>
                       ))}
                     </select>
                   </div>

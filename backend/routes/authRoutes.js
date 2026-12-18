@@ -16,7 +16,7 @@ router.post('/login', async (req, res) => {
 
   try {
     const [rows] = await db.query(
-      `SELECT nd.ma_nd, nd.ho_ten, nd.ten_dang_nhap, nd.email, nd.mat_khau,
+      `SELECT nd.ma_nd, nd.ma_vaitro, nd.ho_ten, nd.ten_dang_nhap, nd.email, nd.mat_khau,
               nd.dien_thoai, nd.dia_chi, nd.trang_thai, vt.ten_vaitro
        FROM NGUOIDUNG nd
        INNER JOIN VAITRO vt ON vt.ma_vaitro = nd.ma_vaitro
@@ -34,6 +34,12 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Tên đăng nhập hoặc mật khẩu không chính xác.' });
     }
 
+    const cleanRole = String(user.ten_vaitro || '').trim();
+    const isAdminAccount = cleanRole.toLowerCase() === 'admin';
+    const isStaffAccount =
+      STAFF_ROLE_NAMES.has(cleanRole) ||
+      ['nvbanhang', 'nv bán hàng'].includes(cleanRole.toLowerCase());
+
     return res.json({
       user: {
         id: user.ma_nd,
@@ -42,7 +48,8 @@ router.post('/login', async (req, res) => {
         fullName: user.ho_ten,
         phone: user.dien_thoai || '',
         address: user.dia_chi || '',
-        role: user.ten_vaitro === 'Admin' ? 'admin' : STAFF_ROLE_NAMES.has(user.ten_vaitro) ? 'staff' : 'user',
+        role: isAdminAccount ? 'admin' : isStaffAccount ? 'staff' : 'user',
+        roleId: user.ma_vaitro,
         roleName: user.ten_vaitro
       }
     });
