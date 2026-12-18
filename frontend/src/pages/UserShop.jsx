@@ -1145,10 +1145,6 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                     Thông tin tài khoản
                   </button>
 
-                  <button type="button" onClick={() => handleOpenOrders('all')} style={{ background: activeView === 'orders' ? '#F6EAE8' : 'none', border: 'none', textAlign: 'left', padding: '9px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#4B3635' }}>
-                    Đơn đã đặt
-                  </button>
-
                   {onLogout && (
                     <button type="button" onClick={onLogout} style={{ background: 'none', border: 'none', borderTop: '1px solid #F1E3E0', textAlign: 'left', padding: '9px 12px', borderRadius: '0 0 6px 6px', cursor: 'pointer', fontSize: '14px', fontWeight: '700', color: '#A94442' }}>
                       Đăng xuất
@@ -1597,9 +1593,52 @@ function UserShop({ user, onLogout, onUserUpdate }) {
             {loadingOrders ? (
               <p style={{ textAlign: 'center', color: '#735754' }}>Đang tải danh sách đơn đã đặt...</p>
             ) : filteredOrders.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '42px 16px', color: '#735754' }}>
-                <p style={{ margin: '0 0 14px 0', fontSize: '15px' }}>Chưa có đơn hàng nào trong mục này.</p>
-                <button type="button" onClick={handleGoHome} style={{ padding: '9px 22px', borderRadius: '999px', border: 'none', backgroundColor: '#AF8383', color: '#FFFFFF', fontWeight: '700', cursor: 'pointer' }}>
+              <div style={{ textAlign: 'center', padding: '48px 16px 36px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                <svg
+                  width="96"
+                  height="86"
+                  viewBox="0 0 96 86"
+                  fill="none"
+                  stroke="#635954"
+                  strokeWidth="3.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  {/* Quai túi trên */}
+                  <path d="M 35 20 C 37 10, 56 10, 59 19" />
+                  {/* Thân túi bo tròn có khoảng hở bên phải giống mẫu */}
+                  <path d="M 73 41 L 70 29 C 69 24, 65 21, 59 21 L 35 21 C 29 21, 25 24, 24 29 L 17 59 C 15.5 66, 20 71, 27 71 L 69 71 C 76 71, 80.5 66, 79 59 L 76.5 49" />
+                  {/* Nắp túi & móc cài */}
+                  <path d="M 20 47 Q 48 56 72 44" />
+                  <path d="M 43 51 C 43 58, 53 58, 53 51" />
+                  {/* Mắt và miệng cười */}
+                  <ellipse cx="38.5" cy="34" rx="2.3" ry="3.1" fill="#635954" stroke="none" />
+                  <ellipse cx="56.5" cy="34" rx="2.3" ry="3.1" fill="#635954" stroke="none" />
+                  <path d="M 43 38 Q 47.5 43.5 52 38" />
+                  {/* Hai chân túi nhỏ bên dưới */}
+                  <line x1="33" y1="71.5" x2="33" y2="76.5" />
+                  <line x1="63" y1="71.5" x2="63" y2="76.5" />
+                </svg>
+
+                <p style={{ margin: 0, fontSize: '19px', fontWeight: '700', color: '#5C524E' }}>
+                  Chưa có đơn hàng nào !
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleGoHome}
+                  style={{
+                    marginTop: '8px',
+                    padding: '9px 22px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    backgroundColor: '#AF8383',
+                    color: '#FFFFFF',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
                   Tiếp tục mua sắm
                 </button>
               </div>
