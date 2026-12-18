@@ -129,6 +129,8 @@ function AdminPage({ user, onLogout }) {
   const [selectedRoleFilter, setSelectedRoleFilter] = useState('Tất cả');
   const [userStatusFilter, setUserStatusFilter] = useState('all'); // 'all' | '1' | '0'
   const [expandedUserId, setExpandedUserId] = useState(null);
+  const [selectedUserIds, setSelectedUserIds] = useState([]);
+  const [deletingSelectedUsers, setDeletingSelectedUsers] = useState(false);
 
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
@@ -191,6 +193,8 @@ function AdminPage({ user, onLogout }) {
       if (res.data.success) {
         const sortedUsers = [...res.data.data].sort((a, b) => Number(a.ma_nd) - Number(b.ma_nd));
         setUsers(sortedUsers);
+        const existingIdSet = new Set(sortedUsers.map((u) => Number(u.ma_nd)));
+        setSelectedUserIds((prev) => prev.filter((id) => existingIdSet.has(id)));
       }
     } catch (err) {
       alert('Lỗi tải danh sách người dùng: ' + (err.response?.data?.message || err.message));
@@ -628,8 +632,10 @@ function AdminPage({ user, onLogout }) {
     setShowUserModal(true);
   };
 
+  const isCurrentUserId = (userId) => Boolean(user?.id && Number(user.id) === Number(userId));
+
   const handleDeleteUser = async (u) => {
-    if (user?.id && Number(user.id) === Number(u.ma_nd)) {
+    if (isCurrentUserId(u.ma_nd)) {
       return alert('Bạn không thể xóa tài khoản Admin đang đăng nhập!');
     }
     if (!window.confirm(`Bạn có chắc muốn xóa người dùng "${u.ho_ten}" (${u.ten_dang_nhap})?`)) return;
@@ -639,6 +645,57 @@ function AdminPage({ user, onLogout }) {
       fetchUsers();
     } catch (err) {
       alert('Lỗi xóa: ' + (err.response?.data?.message || err.message));
+    }
+  };
+
+  const selectableUsers = filteredUsers.filter((u) => !isCurrentUserId(u.ma_nd));
+  const allFilteredSelected =
+    selectableUsers.length > 0 &&
+    selectableUsers.every((u) => selectedUserIds.includes(Number(u.ma_nd)));
+
+  const toggleSelectUser = (userId) => {
+    const idNum = Number(userId);
+    setSelectedUserIds((prev) =>
+      prev.includes(idNum) ? prev.filter((id) => id !== idNum) : [...prev, idNum]
+    );
+  };
+
+  const toggleSelectAllUsers = () => {
+    if (allFilteredSelected) {
+      const visibleSet = new Set(selectableUsers.map((u) => Number(u.ma_nd)));
+      setSelectedUserIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedUserIds((prev) =>
+        Array.from(new Set([...prev, ...selectableUsers.map((u) => Number(u.ma_nd))]))
+      );
+    }
+  };
+
+  const handleDeleteSelectedUsers = async () => {
+    const targets = selectedUserIds.filter((id) => !isCurrentUserId(id));
+    if (targets.length === 0) return;
+    if (!window.confirm(`Bạn có chắc muốn xóa ${targets.length} người dùng đã chọn?`)) return;
+    setDeletingSelectedUsers(true);
+    let deletedCount = 0;
+    const failedReasons = [];
+    try {
+      for (const id of targets) {
+        try {
+          await API.delete(`/api/nguoidung/${id}`);
+          deletedCount += 1;
+        } catch (err) {
+          failedReasons.push(err.response?.data?.message || err.message);
+        }
+      }
+      setSelectedUserIds([]);
+      await fetchUsers();
+      if (failedReasons.length > 0) {
+        alert(`Đã xóa ${deletedCount}/${targets.length} người dùng. Lỗi: ${failedReasons[0]}`);
+      } else {
+        alert(`Đã xóa ${deletedCount} người dùng thành công!`);
+      }
+    } finally {
+      setDeletingSelectedUsers(false);
     }
   };
 
@@ -1427,7 +1484,7 @@ function AdminPage({ user, onLogout }) {
                       type="text"
                       value={userSearchTerm}
                       onChange={(e) => setUserSearchTerm(e.target.value)}
-                      placeholder="Tìm theo người dùng"
+                      placeholder="Tìm theo Tên Đăng Nhập"
                       style={filterPillInputStyle}
                     />
                   </div>
@@ -1486,6 +1543,27 @@ function AdminPage({ user, onLogout }) {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    {selectedUserIds.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={deletingSelectedUsers}
+                        onClick={handleDeleteSelectedUsers}
+                        style={{
+                          backgroundColor: '#C95B5B',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          borderRadius: '999px',
+                          padding: '7px 14px',
+                          fontSize: '12.5px',
+                          fontWeight: '700',
+                          cursor: deletingSelectedUsers ? 'not-allowed' : 'pointer',
+                          opacity: deletingSelectedUsers ? 0.7 : 1
+                        }}
+                      >
+                        {deletingSelectedUsers ? 'Đang xóa...' : `Xóa đã chọn (${selectedUserIds.length})`}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={openAddUserModal}
@@ -1516,7 +1594,18 @@ function AdminPage({ user, onLogout }) {
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                       <thead>
                         <tr style={{ backgroundColor: '#9E7777', color: '#FFFFFF' }}>
-                          <th style={{ padding: '11px 16px', fontSize: '13.5px', fontWeight: '700' }}>☐ Tên đăng nhập</th>
+                          <th style={{ padding: '11px 16px', fontSize: '13.5px', fontWeight: '700' }}>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={allFilteredSelected}
+                                onChange={toggleSelectAllUsers}
+                                title="Chọn tất cả người dùng (trừ tài khoản đang đăng nhập)"
+                                style={{ width: '15px', height: '15px', accentColor: '#7D4441', cursor: 'pointer' }}
+                              />
+                              <span>Tên đăng nhập</span>
+                            </label>
+                          </th>
                           <th style={{ padding: '11px 16px', fontSize: '13.5px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.4)' }}>Vai trò</th>
                           <th style={{ padding: '11px 16px', fontSize: '13.5px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.4)' }}>Số điện thoại</th>
                           <th style={{ padding: '11px 16px', fontSize: '13.5px', fontWeight: '700', borderLeft: '1px solid rgba(255,255,255,0.4)' }}>Trạng thái</th>
@@ -1539,7 +1628,18 @@ function AdminPage({ user, onLogout }) {
                                   style={{ cursor: 'pointer', borderBottom: '1px solid rgba(158, 119, 119, 0.16)' }}
                                 >
                                   <td style={{ padding: '12px 16px', fontSize: '14px', fontWeight: '600', color: '#1F1817' }}>
-                                    ☐ {u.ten_dang_nhap}
+                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedUserIds.includes(Number(u.ma_nd))}
+                                        disabled={isCurrentUserId(u.ma_nd)}
+                                        onClick={(e) => e.stopPropagation()}
+                                        onChange={() => toggleSelectUser(u.ma_nd)}
+                                        title={isCurrentUserId(u.ma_nd) ? 'Không thể xóa tài khoản đang đăng nhập' : `Chọn ${u.ten_dang_nhap}`}
+                                        style={{ width: '15px', height: '15px', accentColor: '#9E7777', cursor: isCurrentUserId(u.ma_nd) ? 'not-allowed' : 'pointer' }}
+                                      />
+                                      <span>{u.ten_dang_nhap}</span>
+                                    </div>
                                   </td>
                                   <td style={{ padding: '12px 16px', fontSize: '14px', fontWeight: '600', color: '#1F1817' }}>
                                     {getRoleLabel(u)}
