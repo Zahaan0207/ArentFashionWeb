@@ -34,7 +34,7 @@ const EXCLUDED_CATEGORIES = new Set(['dây chuyền', 'bông tai']);
 const STAFF_ROLE_NAMES = ['NVBanHang'];
 const FINALIZED_ORDER_STATUSES = new Set(['HoanThanh', 'DaHuy']);
 const formatOrderCode = (seq) => `AR${String(seq).padStart(8, '0')}`;
-const MAX_IMAGE_SIZE_BYTES = 3.4 * 1024 * 1024;
+const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 const PHONE_REGEX = /^0\d{9}$/;
 
 const formatTitleCase = (str) =>
@@ -310,7 +310,7 @@ function AdminPage({ user, onLogout, mode = 'admin' }) {
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      alert('Mỗi ảnh nên nhỏ hơn 1.5MB để lưu ổn định vào cơ sở dữ liệu!');
+      alert('Mỗi ảnh nên nhỏ hơn 10MB để lưu ổn định vào cơ sở dữ liệu!');
       e.target.value = '';
       return;
     }
