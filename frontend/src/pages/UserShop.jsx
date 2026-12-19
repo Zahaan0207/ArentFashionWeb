@@ -119,6 +119,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   // Trang chi tiết sản phẩm + gallery 3 ảnh
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [isImageZoomed, setIsImageZoomed] = useState(false);
   const [selectedSize, setSelectedSize] = useState('');
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [showBuyNowModal, setShowBuyNowModal] = useState(false);
@@ -513,6 +514,7 @@ function UserShop({ user, onLogout, onUserUpdate }) {
   const openProductDetail = (item) => {
     setSelectedProduct(item);
     setActiveImageIndex(0);
+    setIsImageZoomed(false);
     setSelectedSize(isShoeProduct(item) ? '35' : needsSizeSelection(item) ? 'S' : '');
     setQuantity(1);
     setShowSizeGuide(false);
@@ -1515,14 +1517,27 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 ))}
               </div>
 
-              <div style={{ flex: 1, aspectRatio: '3 / 4', backgroundColor: '#FAF5F0', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 6px 18px rgba(75, 54, 53, 0.12)', position: 'relative' }}>
+              <div
+                onClick={() => setIsImageZoomed(true)}
+                title="Bấm để phóng to hình ảnh"
+                style={{
+                  flex: 1,
+                  aspectRatio: '3 / 4',
+                  backgroundColor: '#FAF5F0',
+                  borderRadius: '4px',
+                  overflow: 'hidden',
+                  boxShadow: '0 6px 18px rgba(75, 54, 53, 0.12)',
+                  position: 'relative',
+                  cursor: 'zoom-in'
+                }}
+              >
                 <img
                   src={mainImageSrc}
                   alt={`${selectedProduct.ten_sp} - Ảnh ${activeImageIndex + 1}`}
                   onError={(e) => {
                     if (e.currentTarget.src !== sampleDressImg) e.currentTarget.src = sampleDressImg;
                   }}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.25s ease' }}
                 />
               </div>
             </div>
@@ -2437,6 +2452,137 @@ function UserShop({ user, onLogout, onUserUpdate }) {
                 <button type="button" onClick={() => setShowCartModal(false)} style={{ padding: '8px 20px', backgroundColor: '#AF8383', color: '#fff', border: 'none', borderRadius: '999px', cursor: 'pointer', fontWeight: '700' }}>Đóng</button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* LIGHTBOX PHÓNG TO ẢNH SẢN PHẨM */}
+      {selectedProduct && isImageZoomed && (
+        <div
+          onClick={() => setIsImageZoomed(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(20, 12, 12, 0.84)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+            zIndex: 120,
+            cursor: 'zoom-out'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              maxWidth: '92vw',
+              maxHeight: '90vh',
+              cursor: 'default'
+            }}
+          >
+            {gallery.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length)
+                }
+                title="Ảnh trước"
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  zIndex: 2,
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: 'rgba(255, 253, 252, 0.9)',
+                  color: '#4B3635',
+                  fontSize: '22px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                ‹
+              </button>
+            )}
+
+            <img
+              src={mainImageSrc}
+              alt={`${selectedProduct.ten_sp} - Phóng to`}
+              onClick={() => setIsImageZoomed(false)}
+              onError={(e) => {
+                if (e.currentTarget.src !== sampleDressImg) e.currentTarget.src = sampleDressImg;
+              }}
+              style={{
+                maxWidth: '88vw',
+                maxHeight: '86vh',
+                objectFit: 'contain',
+                borderRadius: '10px',
+                boxShadow: '0 16px 48px rgba(0, 0, 0, 0.45)',
+                cursor: 'zoom-out',
+                backgroundColor: '#111'
+              }}
+            />
+
+            {gallery.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setActiveImageIndex((prev) => (prev + 1) % gallery.length)}
+                title="Ảnh tiếp theo"
+                style={{
+                  position: 'absolute',
+                  right: '12px',
+                  zIndex: 2,
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: 'rgba(255, 253, 252, 0.9)',
+                  color: '#4B3635',
+                  fontSize: '22px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                ›
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsImageZoomed(false)}
+              title="Đóng"
+              style={{
+                position: 'absolute',
+                top: '-14px',
+                right: '-14px',
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                border: '2px solid #FFFFFF',
+                backgroundColor: '#F89AA8',
+                color: '#FFFFFF',
+                fontSize: '16px',
+                fontWeight: '800',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)'
+              }}
+            >
+              ✕
+            </button>
           </div>
         </div>
       )}
