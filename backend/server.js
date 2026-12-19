@@ -4,6 +4,8 @@ const sanPhamRoutes = require('./routes/sanPhamRoutes');
 const authRoutes = require('./routes/authRoutes');
 const donHangRoutes = require('./routes/donHangRoutes');
 const nguoiDungRoutes = require('./routes/nguoiDungRoutes');
+const shippingRoutes = require('./routes/shippingRoutes');
+app.use('/api/shipping', shippingRoutes);
 
 const app = express();
 
